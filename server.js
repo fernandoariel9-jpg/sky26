@@ -1423,22 +1423,34 @@ app.delete("/ric01/:id/cancelar-preventivo", async (req, res) => {
   try {
     await client.query("BEGIN");
 
-    // Primero se eliminan los avances y datos propios del preventivo.
-    // La FK de ric_preventivo_avances no tiene ON DELETE CASCADE.
+    // Los avances no tienen ON DELETE CASCADE: deben borrarse primero.
     await client.query(
       "DELETE FROM ric_preventivo_avances WHERE ric01_id = $1",
       [id]
     );
 
-    // El protocolo RIC29 y sus determinaciones pertenecen a este preventivo.
-    // Sus tablas de detalle tienen ON DELETE CASCADE desde ric29.
-    await client.query(
-      "DELETE FROM ric29 WHERE ric01_id = $1",
-      [id]
-    );
+    // Eliminar los protocolos y sus datos vinculados al preventivo.
+    // Las tablas de determinaciones/mediciones dependientes tienen CASCADE.
+    // RIC39 y RIC48 se eliminan antes que RIC37 porque pueden referenciarlo.
+    const tablasProtocolos = [
+      "ric48",
+      "ric39",
+      "ric37",
+      "ric29",
+      "ric10",
+      "ric44",
+      "ric56",
+      "ric59",
+      "ric64",
+      "ric71"
+    ];
 
-    // Se elimina el vínculo con correctivos derivados, pero no el correctivo
-    // ni su historial: pueden contener trabajo técnico independiente.
+    for (const tabla of tablasProtocolos) {
+      await client.query(`DELETE FROM ${tabla} WHERE ric01_id = $1`, [id]);
+    }
+
+    // Se elimina únicamente el vínculo con correctivos derivados, no las
+    // tareas correctivas ni sus historiales técnicos independientes.
     await client.query(
       "DELETE FROM ric_correctivos_vinculados WHERE preventivo_ric01_id = $1",
       [id]
