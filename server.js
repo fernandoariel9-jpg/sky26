@@ -1855,19 +1855,6 @@ if (numero_serie) {
   );
 }
 
-    // ✅ Si es un mantenimiento preventivo, actualizar último mantenimiento
-if (
-  tipo_mantenimiento &&
-  tipo_mantenimiento.toLowerCase() === "preventivo"
-) {
-  await pool.query(
-    `UPDATE equipos
-     SET ultimo_mant = $1
-     WHERE numero_serie = $2`,
-    [fecha, numero_serie]
-  );
-}
-
     res.json(result.rows[0]);
 
   } catch (error) {
@@ -2944,7 +2931,7 @@ app.put("/tareas/:id", async (req, res) => {
 
     // Obtener número de serie asociado
     const tareaActual = await pool.query(
-      `SELECT numero_serie
+      `SELECT numero_serie, tipo_mantenimiento
        FROM ric01
        WHERE id = $1`,
       [id]
@@ -2969,7 +2956,7 @@ app.put("/tareas/:id", async (req, res) => {
       [fin, fecha_fin, id]
     );
 
-    // Activar equipo automáticamente
+    // Activar equipo automáticamente y registrar el preventivo solo al finalizarlo.
     if (numeroSerie) {
       await pool.query(
         `UPDATE equipos
@@ -2977,6 +2964,19 @@ app.put("/tareas/:id", async (req, res) => {
          WHERE numero_serie = $1`,
         [numeroSerie]
       );
+
+      const esFinalizacion = fin === true || fin === "true";
+      const esPreventivo =
+        String(tareaActual.rows[0].tipo_mantenimiento || "").trim().toLowerCase() === "preventivo";
+
+      if (esFinalizacion && esPreventivo) {
+        await pool.query(
+          `UPDATE equipos
+           SET ultimo_mant = $1
+           WHERE numero_serie = $2`,
+          [fecha_fin, numeroSerie]
+        );
+      }
     }
 
     await calcularYGuardarPromediosGlobal();
