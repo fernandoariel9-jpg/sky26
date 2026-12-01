@@ -1412,42 +1412,64 @@ app.use("/api/resumen_tiempos", promediosRoutes);
 // --------------------------------------------------------
 
 app.delete("/ric01/:id/cancelar-preventivo", async (req, res) => {
-  const { id } = req.params;
+  const id = Number(req.params.id);
+
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ ok: false, error: "ID de mantenimiento inválido." });
+  }
+
+  const client = await pool.connect();
 
   try {
-    const result = await pool.query(
-      `
-      DELETE FROM ric01
-      WHERE id = $1
-      RETURNING id
-      `,
+    await client.query("BEGIN");
+
+    // Primero se eliminan los avances y datos propios del preventivo.
+    // La FK de ric_preventivo_avances no tiene ON DELETE CASCADE.
+    await client.query(
+      "DELETE FROM ric_preventivo_avances WHERE ric01_id = $1",
+      [id]
+    );
+
+    // El protocolo RIC29 y sus determinaciones pertenecen a este preventivo.
+    // Sus tablas de detalle tienen ON DELETE CASCADE desde ric29.
+    await client.query(
+      "DELETE FROM ric29 WHERE ric01_id = $1",
+      [id]
+    );
+
+    // Se elimina el vínculo con correctivos derivados, pero no el correctivo
+    // ni su historial: pueden contener trabajo técnico independiente.
+    await client.query(
+      "DELETE FROM ric_correctivos_vinculados WHERE preventivo_ric01_id = $1",
+      [id]
+    );
+
+    const result = await client.query(
+      "DELETE FROM ric01 WHERE id = $1 RETURNING id",
       [id]
     );
 
     if (result.rows.length === 0) {
+      await client.query("ROLLBACK");
       return res.status(404).json({
-        error: "Tarea no encontrada"
+        ok: false,
+        error: "Tarea preventiva no encontrada."
       });
     }
 
-    console.log(
-      `Preventivo cancelado. Tarea RIC01 eliminada: ${id}`
-    );
+    await client.query("COMMIT");
 
-    res.json({
-      ok: true,
-      id: result.rows[0].id
-    });
-
+    console.log(`Preventivo cancelado. Tarea y avances eliminados: ${id}`);
+    return res.json({ ok: true, id: result.rows[0].id });
   } catch (err) {
-    console.error(
-      "Error eliminando tarea preventiva:",
-      err
-    );
-
-    res.status(500).json({
-      error: err.message
+    await client.query("ROLLBACK");
+    console.error("Error cancelando preventivo:", err);
+    return res.status(500).json({
+      ok: false,
+      error: "No se pudo cancelar el preventivo y limpiar sus datos: " + err.message
     });
+  } finally {
+    client.release();
   }
 });
 
