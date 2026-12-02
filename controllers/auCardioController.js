@@ -161,6 +161,10 @@ export async function guardarAptitudCardio(req, res) {
       await client.query("ROLLBACK");
       return res.status(409).json({ ok: false, error: "El mantenimiento de usuario tiene controles sin responder." });
     }
+    if (controlesMantenimiento.some((valor) => valor === false) && !String(mantenimiento.observaciones || "").trim()) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ ok: false, error: "El mantenimiento de usuario tiene controles no conformes sin observaciones." });
+    }
     const ric37Result = await client.query(
       "SELECT id, resultado_general FROM public.ric37 WHERE equipo_id = $1 ORDER BY fecha DESC NULLS LAST, id DESC LIMIT 1",
       [equipo.id]
@@ -361,7 +365,8 @@ export async function enviarAptitudCardioDrive(req, res) {
       evaluacion.mantenimiento_usuario_capacitacion_personal_ok
     ];
     if (!medicionesCompletas || !funcionalesCompletos || !observacionesCompletas ||
-        !evaluacion.mantenimiento_usuario_id || !controlesUsuario.every(x => typeof x === "boolean")) {
+        !evaluacion.mantenimiento_usuario_id || !controlesUsuario.every(x => typeof x === "boolean") ||
+        (controlesUsuario.some(x => x === false) && !String(evaluacion.mantenimiento_usuario_observaciones || "").trim())) {
       return res.status(409).json({ ok: false, error: "La evaluación está incompleta. No se puede exportar ni enviar a Drive." });
     }
 
