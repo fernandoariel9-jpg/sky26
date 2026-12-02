@@ -89,7 +89,38 @@ export async function obtenerHistorial(numeroSerie) {
         [numeroSerie]
     );
 
-    return result.rows;
+    const aptitudes = await pool.query(
+        `
+        SELECT id, fecha, tecnico, resultado_general, mantenimiento_usuario_observaciones
+        FROM public.au_cardio
+        WHERE numero_serie = $1
+        ORDER BY fecha DESC NULLS LAST, id DESC
+        `,
+        [numeroSerie]
+    );
+
+    const historialCompleto = [
+        ...result.rows,
+        ...aptitudes.rows.map((a) => ({
+            id: `AU-CARDIO-${a.id}`,
+            fecha: a.fecha,
+            fecha_comp: a.fecha,
+            fecha_fin: a.fecha,
+            tipo_mantenimiento: "Aptitud de Uso Cardio",
+            diagnostico: "Evaluación de aptitud de uso del cardiodesfibrilador",
+            solucion: `Resultado general: ${a.resultado_general || "Sin resultado"}`,
+            observacion: a.mantenimiento_usuario_observaciones || "",
+            usuario: a.tecnico,
+            asignado: a.tecnico,
+            solicitado_por: a.tecnico,
+            fin: true,
+            consumos: [],
+            es_aptitud_cardio: true,
+            resultado_general: a.resultado_general
+        }))
+    ].sort((a, b) => new Date(b.fecha || 0) - new Date(a.fecha || 0));
+
+    return historialCompleto;
 
 }
 
