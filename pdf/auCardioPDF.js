@@ -12,7 +12,7 @@ const nombreSeguro = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u
 
 function tablaMediciones(items) {
   return '<table class="tabla"><thead><tr><th style="width:6%">Nº</th><th>Parámetro</th><th>Referencia / tolerancia</th><th>Valor medido</th><th style="width:17%">Resultado</th><th>Observaciones</th></tr></thead><tbody>' +
-    items.map((x, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(x.parametro) + '</td><td>' + esc(x.valor_nominal || x.rango_aceptacion) + (x.rango_aceptacion ? '<br><small>' + esc(x.rango_aceptacion) + '</small>' : '') + '</td><td>' + esc(x.medicion) + ' ' + esc(x.unidad) + '</td><td>' + estado(x.conforme) + '</td><td>' + esc(x.observaciones || "") + '</td></tr>').join("") +
+    items.map((x, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(x.parametro) + '</td><td>' + esc(x.valor_nominal || x.rango_aceptacion) + (x.rango_aceptacion ? '<br><small>' + esc(x.rango_aceptacion) + '</small>' : '') + '</td><td>' + esc(x.medicion) + ' ' + esc(x.unidad) + '</td><td>' + estado(x.grupo === "VERIFICACION_FUNCIONAL" ? x.medicion : x.conforme) + '</td><td>' + esc(x.observaciones || "") + '</td></tr>').join("") +
     '</tbody></table>';
 }
 
@@ -70,16 +70,24 @@ export async function generarAptitudCardioPDF(id) {
   const esenciales = d.mediciones.filter(x => x.grupo !== "VERIFICACION_FUNCIONAL");
   const funcionales = d.mediciones.filter(x => x.grupo === "VERIFICACION_FUNCIONAL");
   const ultimo = fecha(d.ultimo_mant);
-  const periodo = Number(d.periodo);
+  const periodo = Number(String(d.periodo || "").replace(",", "."));
+  const parseFecha = (valor) => {
+    if (!valor) return null;
+    const texto = String(valor).trim();
+    const partes = texto.match(/^(\\d{1,2})[\\/-](\\d{1,2})[\\/-](\\d{4})$/);
+    if (partes) return new Date(Number(partes[3]), Number(partes[2]) - 1, Number(partes[1]));
+    const fechaISO = new Date(texto);
+    return Number.isNaN(fechaISO.getTime()) ? null : new Date(fechaISO.getFullYear(), fechaISO.getMonth(), fechaISO.getDate());
+  };
   let vencimiento = "";
   let estadoPreventivo = "PENDIENTE";
-  if (d.ultimo_mant && Number.isFinite(periodo) && periodo > 0) {
-    const f = new Date(d.ultimo_mant);
-    if (!Number.isNaN(f.getTime())) {
-      f.setDate(f.getDate() + periodo);
-      vencimiento = fecha(f);
-      estadoPreventivo = f < new Date() ? "NO CONFORME" : "CONFORME";
-    }
+  const fechaUltimo = parseFecha(d.ultimo_mant);
+  if (fechaUltimo && Number.isFinite(periodo) && periodo > 0) {
+    fechaUltimo.setDate(fechaUltimo.getDate() + periodo);
+    vencimiento = fecha(fechaUltimo);
+    const hoy = new Date();
+    hoy.setHours(0, 0, 0, 0);
+    estadoPreventivo = fechaUltimo < hoy ? "NO CONFORME" : "CONFORME";
   }
   const observacionesEtapa1 = estadoPreventivo === "NO CONFORME" ? "Mantenimiento preventivo vencido." : "";
   const nombreArchivo = "AU_CARDIO_" + nombreSeguro(d.descripcion) + "_" + nombreSeguro(d.numero_serie) + "_" + d.id + "_" + fecha(d.fecha).replace(/\//g, "-") + ".pdf";
@@ -98,6 +106,7 @@ export async function generarAptitudCardioPDF(id) {
     REGISTRO: esc(d.id),
     ESTADO_PREVENTIVO: estadoPreventivo,
     ULTIMO_PREVENTIVO: ultimo,
+    PERIODO_PREVENTIVO: esc(d.periodo),
     VENCIMIENTO_PREVENTIVO: vencimiento,
     OBSERVACION_PREVENTIVO: esc(observacionesEtapa1),
     FECHA_USUARIO: fecha(d.mantenimiento_usuario_fecha),
