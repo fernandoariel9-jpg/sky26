@@ -161,6 +161,15 @@ export async function guardarAptitudCardio(req, res) {
       await client.query("ROLLBACK");
       return res.status(409).json({ ok: false, error: "El mantenimiento de usuario tiene controles sin responder." });
     }
+    const ric37Result = await client.query(
+      "SELECT id, resultado_general FROM public.ric37 WHERE equipo_id = $1 ORDER BY fecha DESC NULLS LAST, id DESC LIMIT 1",
+      [equipo.id]
+    );
+    if (!ric37Result.rowCount || !String(ric37Result.rows[0].resultado_general || "").trim()) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ ok: false, error: "Debe finalizar el RIC37 asociado al equipo antes de guardar la Aptitud de Uso Cardio." });
+    }
+
     if (ric01_id) {
       const tarea = await client.query("SELECT id, numero_serie, equipo_id FROM public.ric01 WHERE id = $1", [ric01_id]);
       if (!tarea.rowCount || (tarea.rows[0].numero_serie && String(tarea.rows[0].numero_serie) !== String(equipo.numero_serie)) ||
@@ -337,6 +346,14 @@ export async function enviarAptitudCardioDrive(req, res) {
     const funcionalesCompletos = codigosEsperados.every(nombre => funcionales.some(x => x.parametro === nombre && ["CONFORME", "NO CONFORME", "NO APLICA"].includes(x.medicion)));
     const medicionesCompletas = grupos.length === 7 && grupos.every(x => x.medicion !== null && x.medicion !== "" && x.conforme !== null);
     const observacionesCompletas = filas.every(x => x.conforme !== false || String(x.observaciones || "").trim());
+    const ric37Validacion = await pool.query(
+      "SELECT id, resultado_general FROM public.ric37 WHERE equipo_id = $1 ORDER BY fecha DESC NULLS LAST, id DESC LIMIT 1",
+      [evaluacion.equipo_id]
+    );
+    if (!ric37Validacion.rowCount || !String(ric37Validacion.rows[0].resultado_general || "").trim()) {
+      return res.status(409).json({ ok: false, error: "La evaluación no tiene un RIC37 finalizado; no se puede exportar." });
+    }
+
     const controlesUsuario = [
       evaluacion.mantenimiento_usuario_limpieza_ok,
       evaluacion.mantenimiento_usuario_integridad_ok,
