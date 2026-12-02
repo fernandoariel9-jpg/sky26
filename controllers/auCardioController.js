@@ -121,7 +121,7 @@ export async function guardarAptitudCardio(req, res) {
           medicion: item.estado,
           unidad: null,
           rango_aceptacion: "Conforme / No conforme / No aplica",
-          conforme: item.estado === "CONFORME" ? true : item.estado === "NO CONFORME" ? false : null,
+          conforme: item.estado !== "NO CONFORME",
           observaciones: item.estado === "NO CONFORME" ? String(item.observaciones).trim() : null
         });
       });
