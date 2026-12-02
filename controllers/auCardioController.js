@@ -179,7 +179,7 @@ export async function guardarAptitudCardio(req, res) {
       }
     }
 
-    const resultado = evaluaciones.some((item) => item.conforme === false) || controlesMantenimiento.some((valor) => valor === false) ? "NO CONFORME" : "CONFORME";
+    const resultado = evaluaciones.some((item) => item.conforme === false) || controlesMantenimiento.some((valor) => valor === false) || String(ric37Result.rows[0].resultado_general).trim().toUpperCase() !== "CONFORME" ? "NO CONFORME" : "CONFORME";
     let cabecera;
     if (evaluacion_id) {
       cabecera = await client.query(
