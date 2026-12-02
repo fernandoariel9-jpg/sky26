@@ -296,3 +296,70 @@ export async function eliminarAptitudCardio(req, res) {
     res.status(500).json({ ok: false, error: "No se pudo eliminar la evaluación." });
   }
 }
+
+
+export async function enviarAptitudCardioDrive(req, res) {
+  try {
+    const id = Number(req.params.id);
+    const pdfBase64 = String(req.body?.pdf_base64 || "");
+    const nombreArchivo = String(req.body?.nombre_archivo || "").replace(/[^a-zA-Z0-9_.-]/g, "_");
+    if (!Number.isInteger(id) || id <= 0 || !pdfBase64 || !nombreArchivo || !/^[A-Za-z0-9+/=]+$/.test(pdfBase64)) {
+      return res.status(400).json({ ok: false, error: "Datos del PDF incompletos o inválidos." });
+    }
+
+    const cabecera = await pool.query(
+      `SELECT a.*, e.sub_servicio, e.subservicio
+       FROM public.au_cardio a
+       JOIN public.equipos e ON e.id = a.equipo_id
+       WHERE a.id = $1`,
+      [id]
+    );
+    if (!cabecera.rowCount) return res.status(404).json({ ok: false, error: "No se encontró la evaluación AU Cardio." });
+    const evaluacion = cabecera.rows[0];
+    if (Number(evaluacion.personal_id) !== Number(req.personal.id)) {
+      return res.status(403).json({ ok: false, error: "Solo el técnico responsable puede exportar esta evaluación." });
+    }
+
+    const mediciones = await pool.query(
+      `SELECT grupo, parametro, medicion, conforme, observaciones
+       FROM public.au_cardio_mediciones WHERE au_cardio_id = $1`,
+      [id]
+    );
+    const filas = mediciones.rows;
+    const grupos = filas.filter(x => x.grupo !== "VERIFICACION_FUNCIONAL");
+    const funcionales = filas.filter(x => x.grupo === "VERIFICACION_FUNCIONAL");
+    const codigosEsperados = [
+      "Activación de alarmas de ECG alta y baja",
+      "Impresión de registro",
+      "Descarga automática",
+      "Paletas internas"
+    ];
+    const funcionalesCompletos = codigosEsperados.every(nombre => funcionales.some(x => x.parametro === nombre && ["CONFORME", "NO CONFORME", "NO APLICA"].includes(x.medicion)));
+    const medicionesCompletas = grupos.length === 7 && grupos.every(x => x.medicion !== null && x.medicion !== "" && x.conforme !== null);
+    const observacionesCompletas = filas.every(x => x.conforme !== false || String(x.observaciones || "").trim());
+    const controlesUsuario = [
+      evaluacion.mantenimiento_usuario_limpieza_ok,
+      evaluacion.mantenimiento_usuario_integridad_ok,
+      evaluacion.mantenimiento_usuario_verificacion_funcional_ok,
+      evaluacion.mantenimiento_usuario_capacitacion_personal_ok
+    ];
+    if (!medicionesCompletas || !funcionalesCompletos || !observacionesCompletas ||
+        !evaluacion.mantenimiento_usuario_id || !controlesUsuario.every(x => typeof x === "boolean")) {
+      return res.status(409).json({ ok: false, error: "La evaluación está incompleta. No se puede exportar ni enviar a Drive." });
+    }
+
+    const { obtenerCarpetaRIC29, subirPDFDrive } = await import("../googleDrive.js");
+    const servicio = evaluacion.servicio;
+    const subservicio = evaluacion.sub_servicio || evaluacion.subservicio;
+    const carpeta = await obtenerCarpetaRIC29(servicio, subservicio);
+    const pdf = Buffer.from(pdfBase64, "base64");
+    if (!pdf.length || pdf.subarray(0, 4).toString() !== "%PDF") {
+      return res.status(400).json({ ok: false, error: "El archivo recibido no es un PDF válido." });
+    }
+    const archivo = await subirPDFDrive({ pdf, nombreArchivo, carpetaId: carpeta.id });
+    return res.json({ ok: true, archivo: { id: archivo.id, name: archivo.name, webViewLink: archivo.webViewLink }, carpeta: carpeta.name });
+  } catch (error) {
+    console.error("Error enviando AU Cardio a Drive:", error);
+    return res.status(500).json({ ok: false, error: error.message || "No se pudo enviar AU Cardio a Google Drive." });
+  }
+}
