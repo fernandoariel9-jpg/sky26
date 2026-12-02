@@ -89,6 +89,41 @@ export async function guardarAptitudCardio(req, res) {
       }
     ];
 
+    const verificacionesFuncionales = req.body?.verificaciones_funcionales;
+    if (verificacionesFuncionales !== null && verificacionesFuncionales !== undefined) {
+      const codigos = ["alarmas_ecg", "impresion_registro", "descarga_automatica", "paletas_internas"];
+      const recibidas = new Map(verificacionesFuncionales.map((item) => [item.codigo, item]));
+      for (const codigo of codigos) {
+        const item = recibidas.get(codigo);
+        if (!item || !["CONFORME", "NO CONFORME", "NO APLICA"].includes(item.estado)) {
+          return res.status(400).json({ ok: false, error: "Debe completar las cuatro verificaciones funcionales con una respuesta válida." });
+        }
+        if (item.estado === "NO CONFORME" && !String(item.observaciones || "").trim()) {
+          return res.status(400).json({ ok: false, error: "Debe agregar observaciones para cada verificación funcional no conforme." });
+        }
+      }
+      const nombres = {
+        alarmas_ecg: "Activación de alarmas de ECG alta y baja",
+        impresion_registro: "Impresión de registro",
+        descarga_automatica: "Descarga automática",
+        paletas_internas: "Paletas internas"
+      };
+      codigos.forEach((codigo, indice) => {
+        const item = recibidas.get(codigo);
+        evaluaciones.push({
+          grupo: "VERIFICACION_FUNCIONAL",
+          orden: indice + 1,
+          parametro: nombres[codigo],
+          valor_nominal: "Verificación funcional",
+          medicion: item.estado,
+          unidad: null,
+          rango_aceptacion: "Conforme / No conforme / No aplica",
+          conforme: item.estado === "CONFORME" ? true : item.estado === "NO CONFORME" ? false : null,
+          observaciones: item.estado === "NO CONFORME" ? String(item.observaciones).trim() : null
+        });
+      });
+    }
+
     const sinObservacion = evaluaciones.find((item) => item.conforme === false && !String(item.observaciones || "").trim());
     if (sinObservacion) {
       return res.status(400).json({ ok: false, error: `Debe completar la observación del parámetro no conforme: ${sinObservacion.parametro}.` });
