@@ -1,7 +1,7 @@
 import express from "express";
 import jwt from "jsonwebtoken";
 import pool from "../db.js";
-import { guardarAptitudCardio, eliminarAptitudCardio, obtenerUltimaAptitudCardio } from "../controllers/auCardioController.js";
+import { guardarAptitudCardio, eliminarAptitudCardio, obtenerUltimaAptitudCardio, enviarAptitudCardioDrive } from "../controllers/auCardioController.js";
 
 const router = express.Router();
 
@@ -23,6 +23,7 @@ router.use(async (req, res, next) => {
 
 router.get("/equipo/:equipoId/ultima", obtenerUltimaAptitudCardio);
 router.post("/", guardarAptitudCardio);
+router.post("/:id/drive", enviarAptitudCardioDrive);
 router.delete("/:id", eliminarAptitudCardio);
 
 export default router;
