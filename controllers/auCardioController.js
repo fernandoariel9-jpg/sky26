@@ -92,6 +92,9 @@ export async function guardarAptitudCardio(req, res) {
     const verificacionesFuncionales = req.body?.verificaciones_funcionales;
     if (verificacionesFuncionales !== null && verificacionesFuncionales !== undefined) {
       const codigos = ["alarmas_ecg", "impresion_registro", "descarga_automatica", "paletas_internas"];
+      if (!Array.isArray(verificacionesFuncionales)) {
+        return res.status(400).json({ ok: false, error: "El formato de las verificaciones funcionales no es válido." });
+      }
       const recibidas = new Map(verificacionesFuncionales.map((item) => [item.codigo, item]));
       for (const codigo of codigos) {
         const item = recibidas.get(codigo);
