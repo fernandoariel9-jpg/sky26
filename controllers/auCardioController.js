@@ -157,9 +157,9 @@ export async function guardarAptitudCardio(req, res) {
     }
     const mantenimiento = mantenimientoResult.rows[0];
     const controlesMantenimiento = [mantenimiento.limpieza_ok, mantenimiento.integridad_ok, mantenimiento.verificacion_funcional_ok, mantenimiento.capacitacion_personal_ok];
-    if (!controlesMantenimiento.every((valor) => valor === true)) {
+    if (!controlesMantenimiento.every((valor) => typeof valor === "boolean")) {
       await client.query("ROLLBACK");
-      return res.status(409).json({ ok: false, error: "El último mantenimiento de usuario no está completamente conforme." });
+      return res.status(409).json({ ok: false, error: "El mantenimiento de usuario tiene controles sin responder." });
     }
     if (ric01_id) {
       const tarea = await client.query("SELECT id, numero_serie, equipo_id FROM public.ric01 WHERE id = $1", [ric01_id]);
@@ -170,7 +170,7 @@ export async function guardarAptitudCardio(req, res) {
       }
     }
 
-    const resultado = evaluaciones.some((item) => item.conforme === false) ? "NO CONFORME" : "PENDIENTE"; // Solo las cuatro etapas conformes permiten emitir APTO.
+    const resultado = evaluaciones.some((item) => item.conforme === false) || controlesMantenimiento.some((valor) => valor === false) ? "NO CONFORME" : "CONFORME";
     let cabecera;
     if (evaluacion_id) {
       cabecera = await client.query(
