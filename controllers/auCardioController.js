@@ -321,7 +321,7 @@ export async function enviarAptitudCardioDrive(req, res) {
     }
 
     const cabecera = await pool.query(
-      `SELECT a.*, e.sub_servicio, e.subservicio
+      `SELECT a.*, e.sub_servicio
        FROM public.au_cardio a
        JOIN public.equipos e ON e.id = a.equipo_id
        WHERE a.id = $1`,
@@ -372,7 +372,7 @@ export async function enviarAptitudCardioDrive(req, res) {
 
     const { obtenerCarpetaRIC29, subirPDFDrive } = await import("../googleDrive.js");
     const servicio = evaluacion.servicio;
-    const subservicio = evaluacion.sub_servicio || evaluacion.subservicio;
+    const subservicio = evaluacion.sub_servicio;
     const carpeta = await obtenerCarpetaRIC29(servicio, subservicio);
     const pdf = Buffer.from(pdfBase64, "base64");
     if (!pdf.length || pdf.subarray(0, 4).toString() !== "%PDF") {
