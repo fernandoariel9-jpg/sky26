@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>{{CODIGO}} - {{TITULO}}</title>
+<style>
+@page { size:A4; margin:6mm; }
+* { box-sizing:border-box; }
+body { font-family:Arial,Helvetica,sans-serif; font-size:7pt; color:#111; margin:0; }
+.header { border:1.5px solid #000; margin-bottom:4px; }
+.header table { width:100%; border-collapse:collapse; }
+.header td { padding:3px 4px; vertical-align:middle; }
+.logo { width:68px; max-height:42px; object-fit:contain; }
+.titulo { font-size:11pt; font-weight:bold; text-align:center; }
+.codigo { font-size:14pt; font-weight:bold; text-align:center; }
+.ficha,.seccion { border:1px solid #000; margin-bottom:4px; page-break-inside:avoid; }
+.ficha-titulo,.seccion-titulo { background:#e5e7eb; border-bottom:1px solid #000; padding:2px 4px; font-weight:bold; font-size:7.4pt; }
+.datos-equipo { width:100%; table-layout:fixed; border-collapse:collapse; }
+.datos-equipo td { border-bottom:1px solid #bbb; padding:2px 4px; overflow-wrap:break-word; }
+.datos-equipo .etiqueta { font-weight:bold; background:#f7f7f7; width:16%; }
+.contenido { padding:3px; }
+.tabla { width:100%; border-collapse:collapse; }
+.tabla th,.tabla td { border:1px solid #888; padding:2px 3px; font-size:6.2pt; text-align:center; vertical-align:middle; overflow-wrap:break-word; }
+.tabla th { background:#f0f0f0; font-weight:bold; }
+.tabla td:nth-child(2) { text-align:left; }
+.conforme { color:#087f23; font-weight:bold; }
+.no-conforme { color:#c00000; font-weight:bold; }
+.na { color:#666; font-weight:bold; }
+.estado { font-weight:bold; }
+.resultado { border:1.5px solid #000; padding:4px; text-align:center; margin:4px 0; font-weight:bold; page-break-inside:avoid; }
+.resultado-valor { font-size:10pt; }
+.footer { margin-top:5px; border-top:1px solid #999; padding-top:2px; font-size:6pt; color:#555; }
+small { font-size:5.7pt; color:#555; }
+</style>
+</head>
+<body>
+<div class="header"><table><tr>
+<td style="width:85px;text-align:center;"><img src="{{LOGO}}" class="logo"></td>
+<td><div class="titulo">SISTEMA DE GESTIÓN DE LA CALIDAD</div><div class="titulo">{{TITULO}}</div><div style="text-align:center;margin-top:2px;">Fecha de evaluación: <b>{{FECHA_MANTENIMIENTO}}</b> · Registro Nº <b>{{REGISTRO}}</b></div></td>
+<td style="width:85px;border-left:1.5px solid #000;"><div class="codigo">{{CODIGO}}</div></td>
+</tr></table></div>
+<div class="ficha"><div class="ficha-titulo">DATOS DEL EQUIPO</div><table class="datos-equipo">
+<tr><td class="etiqueta">Equipo</td><td>{{DESCRIPCION}}</td><td class="etiqueta">Área</td><td>{{AREA}}</td></tr>
+<tr><td class="etiqueta">Marca / Modelo</td><td>{{MARCA_MODELO}}</td><td class="etiqueta">Servicio</td><td>{{SERVICIO}}</td></tr>
+<tr><td class="etiqueta">Nº de Serie</td><td>{{SERIE}}</td><td class="etiqueta">Subservicio</td><td>{{SUB_SERVICIO}}</td></tr>
+<tr><td class="etiqueta">Técnico</td><td>{{TECNICO}}</td><td class="etiqueta">Encargado</td><td>{{ENCARGADO}}</td></tr>
+</table></div>
+<div class="seccion"><div class="seccion-titulo">1. RESUMEN TÉCNICO Y MANTENIMIENTO PREVENTIVO</div><div class="contenido">
+<table class="tabla"><tbody><tr><th>Último mantenimiento</th><th>Período (días)</th><th>Vencimiento calculado</th><th>Resultado</th></tr><tr><td>{{ULTIMO_PREVENTIVO}}</td><td>{{PERIODO_PREVENTIVO}}</td><td>{{VENCIMIENTO_PREVENTIVO}}</td><td class="estado">{{ESTADO_PREVENTIVO}}</td></tr></tbody></table>
+<div>{{OBSERVACION_PREVENTIVO}}</div></div></div>
+<div class="seccion"><div class="seccion-titulo">2. ÚLTIMO MANTENIMIENTO DE USUARIO · {{FECHA_USUARIO}}</div><div class="contenido">{{CONTROLES_USUARIO}}<p><b>Observaciones:</b> {{OBSERVACIONES_USUARIO}}</p></div></div>
+<div class="seccion"><div class="seccion-titulo">3. PARÁMETROS ESENCIALES Y SEGURIDAD ELÉCTRICA</div><div class="contenido"><p><b>Verificación de seguridad eléctrica (RIC37):</b> {{RIC37}}</p>{{PARAMETROS}}</div></div>
+<div class="seccion"><div class="seccion-titulo">4. VERIFICACIONES FUNCIONALES</div><div class="contenido">{{FUNCIONALES}}</div></div>
+<div class="resultado">RESULTADO GENERAL<br><span class="resultado-valor">{{RESULTADO_GENERAL}}</span></div>
+<div class="footer">Documento generado automáticamente por Sky26 · APTITUD DE USO CARDIO · © {{ANIO}}<br>Los resultados NO CONFORME se mantienen identificados y acompañados de sus observaciones; no representan una aprobación del equipo.</div>
+</body></html>
