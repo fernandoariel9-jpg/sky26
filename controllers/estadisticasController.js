@@ -300,7 +300,61 @@ export const obtenerEstadisticasEquipo = async (req, res) => {
     });
 
     // ---------------------------------------------------------
-    // 9. RESPUESTA
+    // 9. REPROCESOS / REINCIDENCIAS
+    //
+    // Se muestran únicamente alertas confirmadas como mismo problema.
+    // El motivo se recupera del RIC01 actual y se compara con el ingreso
+    // anterior para que el resumen sea útil aunque el diagnóstico esté vacío.
+    // ---------------------------------------------------------
+
+    const reprocesosResult = await pool.query(
+      `
+      SELECT
+        a.ric01_id,
+        a.ric01_anterior_id,
+        a.fecha_actual AS fecha,
+        COALESCE(
+          NULLIF(BTRIM(a.diagnostico_actual), ''),
+          NULLIF(BTRIM(actual.tarea), ''),
+          NULLIF(BTRIM(actual.descripcion), ''),
+          NULLIF(BTRIM(actual.observacion), ''),
+          'Motivo no consignado'
+        ) AS motivo,
+        COALESCE(
+          NULLIF(BTRIM(a.diagnostico_anterior), ''),
+          NULLIF(BTRIM(anterior.tarea), ''),
+          NULLIF(BTRIM(anterior.descripcion), ''),
+          NULLIF(BTRIM(anterior.observacion), ''),
+          'Motivo anterior no consignado'
+        ) AS motivo_anterior
+      FROM alertas_reincidencia a
+      LEFT JOIN ric01 actual
+        ON actual.id = a.ric01_id
+      LEFT JOIN ric01 anterior
+        ON anterior.id = a.ric01_anterior_id
+      WHERE a.numero_serie = $1
+        AND a.mismo_problema IS TRUE
+      ORDER BY a.fecha_actual DESC, a.ric01_id DESC
+      `,
+      [numero_serie]
+    );
+
+    const casosReproceso = reprocesosResult.rows.map((caso) => ({
+      ric01_id: caso.ric01_id,
+      ric01_anterior_id: caso.ric01_anterior_id,
+      fecha: caso.fecha,
+      motivo: caso.motivo,
+      motivo_anterior: caso.motivo_anterior
+    }));
+
+    const reproceso = {
+      existe: casosReproceso.length > 0,
+      cantidad: casosReproceso.length,
+      casos: casosReproceso
+    };
+
+    // ---------------------------------------------------------
+    // 10. RESPUESTA
     // ---------------------------------------------------------
 
     // La prioridad de atención es dinámica: nunca servir una copia cacheada.
@@ -323,6 +377,16 @@ export const obtenerEstadisticasEquipo = async (req, res) => {
       mantenimientos,
 
       evolucion_ingresos: evolucionIngresos,
+
+      reproceso,
+
+      // Indicador reservado para una futura integración con el registro
+      // institucional de eventos adversos. No se infiere desde los RIC01.
+      eventos_adversos: {
+        disponible: false,
+        estado: "SIN_REGISTRO",
+        cantidad: null
+      },
 
       disponibilidad,
 
