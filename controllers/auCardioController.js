@@ -194,6 +194,15 @@ export async function guardarAptitudCardio(req, res) {
         await client.query("ROLLBACK");
         return res.status(404).json({ ok: false, error: "No se encontró la evaluación AU Cardio indicada para este equipo." });
       }
+      if (verificacionesFuncionales === null || verificacionesFuncionales === undefined) {
+        const funcionalesPrevias = await client.query(
+          `SELECT grupo, orden, parametro, valor_nominal, medicion, unidad, rango_aceptacion, conforme, observaciones
+           FROM public.au_cardio_mediciones
+           WHERE au_cardio_id = $1 AND grupo = 'VERIFICACION_FUNCIONAL'`,
+          [evaluacion_id]
+        );
+        evaluaciones.push(...funcionalesPrevias.rows);
+      }
       await client.query("DELETE FROM public.au_cardio_mediciones WHERE au_cardio_id=$1", [evaluacion_id]);
     } else {
       cabecera = await client.query(
