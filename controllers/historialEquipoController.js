@@ -198,7 +198,71 @@ export async function obtenerHistorialEquipo(req, res) {
       [numero_serie]
     );
 
-    return res.json(result.rows);
+    const aptitudes = await pool.query(
+      `
+      SELECT
+        a.id,
+        a.fecha,
+        a.tecnico,
+        a.resultado_general,
+        a.ric01_id,
+        a.mantenimiento_usuario_fecha,
+        a.mantenimiento_usuario_observaciones,
+        a.personal_id,
+        COALESCE(
+          (
+            SELECT json_agg(
+              json_build_object(
+                'grupo', m.grupo,
+                'parametro', m.parametro,
+                'valor_nominal', m.valor_nominal,
+                'medicion', m.medicion,
+                'unidad', m.unidad,
+                'rango_aceptacion', m.rango_aceptacion,
+                'conforme', m.conforme,
+                'observaciones', m.observaciones
+              )
+              ORDER BY m.grupo, m.orden, m.id
+            )
+            FROM public.au_cardio_mediciones m
+            WHERE m.au_cardio_id = a.id
+          ),
+          '[]'::json
+        ) AS mediciones
+      FROM public.au_cardio a
+      WHERE a.numero_serie = $1
+      ORDER BY a.fecha DESC NULLS LAST, a.id DESC
+      `,
+      [numero_serie]
+    );
+
+    const historialCompleto = [
+      ...result.rows,
+      ...aptitudes.rows.map((a) => ({
+        id: `AU-CARDIO-${a.id}`,
+        au_cardio_id: a.id,
+        es_aptitud_cardio: true,
+        fecha: a.fecha,
+        fecha_comp: a.fecha,
+        fecha_fin: a.fecha,
+        fin: true,
+        usuario: a.tecnico,
+        solicitado_por: a.tecnico,
+        asignado: a.tecnico,
+        tipo_mantenimiento: "Aptitud de Uso Cardio",
+        diagnostico: "Evaluación de aptitud de uso del cardiodesfibrilador",
+        solucion: `Resultado general: ${a.resultado_general || "Sin resultado"}`,
+        observacion: a.mantenimiento_usuario_observaciones || "",
+        resultado_general: a.resultado_general,
+        ric01_id: a.ric01_id,
+        mantenimiento_usuario_fecha: a.mantenimiento_usuario_fecha,
+        mediciones: a.mediciones || [],
+        consumos: [],
+        ric37: null
+      }))
+    ].sort((a, b) => new Date(b.fecha || 0) - new Date(a.fecha || 0));
+
+    return res.json(historialCompleto);
   } catch (error) {
     console.error("Error obteniendo historial del equipo:", error);
     return res.status(500).json({
