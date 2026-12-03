@@ -209,6 +209,31 @@ export async function obtenerHistorialEquipo(req, res) {
         a.mantenimiento_usuario_fecha,
         a.mantenimiento_usuario_observaciones,
         a.personal_id,
+        a.mantenimiento_usuario_limpieza_ok,
+        a.mantenimiento_usuario_integridad_ok,
+        a.mantenimiento_usuario_verificacion_funcional_ok,
+        a.mantenimiento_usuario_capacitacion_personal_ok,
+        e.ultimo_mant,
+        e.periodo,
+        (
+          SELECT r.resultado_general
+          FROM public.ric37 r
+          WHERE r.equipo_id = e.id
+          ORDER BY r.fecha DESC NULLS LAST, r.id DESC
+          LIMIT 1
+        ) AS ric37_resultado,
+        EXISTS (
+          SELECT 1
+          FROM public.ric37 r
+          JOIN public.ric37_determinaciones rd ON rd.ric37_id = r.id
+          WHERE r.equipo_id = e.id
+            AND r.id = (
+              SELECT r2.id FROM public.ric37 r2
+              WHERE r2.equipo_id = e.id
+              ORDER BY r2.fecha DESC NULLS LAST, r2.id DESC LIMIT 1
+            )
+            AND NULLIF(BTRIM(rd.observaciones), '') IS NOT NULL
+        ) AS ric37_tiene_observaciones,
         COALESCE(
           (
             SELECT json_agg(
@@ -230,6 +255,7 @@ export async function obtenerHistorialEquipo(req, res) {
           '[]'::json
         ) AS mediciones
       FROM public.au_cardio a
+      JOIN public.equipos e ON e.id = a.equipo_id
       WHERE a.numero_serie = $1
       ORDER BY a.fecha DESC NULLS LAST, a.id DESC
       `,
@@ -238,28 +264,55 @@ export async function obtenerHistorialEquipo(req, res) {
 
     const historialCompleto = [
       ...result.rows,
-      ...aptitudes.rows.map((a) => ({
-        id: `AU-CARDIO-${a.id}`,
-        au_cardio_id: a.id,
-        es_aptitud_cardio: true,
-        fecha: a.fecha,
-        fecha_comp: a.fecha,
-        fecha_fin: a.fecha,
-        fin: true,
-        usuario: a.tecnico,
-        solicitado_por: a.tecnico,
-        asignado: a.tecnico,
-        tipo_mantenimiento: "Aptitud de Uso Cardio",
-        diagnostico: "Evaluación de aptitud de uso del cardiodesfibrilador",
-        solucion: `Resultado general: ${a.resultado_general || "Sin resultado"}`,
-        observacion: a.mantenimiento_usuario_observaciones || "",
-        resultado_general: a.resultado_general,
-        ric01_id: a.ric01_id,
-        mantenimiento_usuario_fecha: a.mantenimiento_usuario_fecha,
-        mediciones: a.mediciones || [],
-        consumos: [],
-        ric37: null
-      }))
+      ...aptitudes.rows.map((a) => {
+        const esenciales = (a.mediciones || []).filter((m) => m.grupo !== "VERIFICACION_FUNCIONAL");
+        const funcionales = (a.mediciones || []).filter((m) => m.grupo === "VERIFICACION_FUNCIONAL");
+        const controlesUsuario = [
+          a.mantenimiento_usuario_limpieza_ok,
+          a.mantenimiento_usuario_integridad_ok,
+          a.mantenimiento_usuario_verificacion_funcional_ok,
+          a.mantenimiento_usuario_capacitacion_personal_ok
+        ];
+        const fechaUltimo = a.ultimo_mant ? new Date(a.ultimo_mant) : null;
+        const periodo = Number(String(a.periodo || "").replace(",", "."));
+        let estadoPreventivo = "PENDIENTE";
+        if (fechaUltimo && !Number.isNaN(fechaUltimo.getTime()) && Number.isFinite(periodo) && periodo > 0) {
+          fechaUltimo.setDate(fechaUltimo.getDate() + periodo);
+          const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+          estadoPreventivo = fechaUltimo < hoy ? "NO CONFORME" : "CONFORME";
+        }
+        const usuarioNoConforme = controlesUsuario.some((v) => v === false);
+        const parametrosNoConformes = esenciales.some((m) => m.conforme === false) ||
+          String(a.ric37_resultado || "").trim().toUpperCase() !== "CONFORME";
+        const funcionalesNoConformes = funcionales.some((m) => String(m.medicion || "").toUpperCase() === "NO CONFORME");
+        const observacionesEtapa2 = Boolean(String(a.mantenimiento_usuario_observaciones || "").trim());
+        const observacionesEtapa3 = esenciales.some((m) => String(m.observaciones || "").trim()) || Boolean(a.ric37_tiene_observaciones);
+        const observacionesEtapa4 = funcionales.some((m) => String(m.observaciones || "").trim());
+        return {
+          id: `AU-CARDIO-${a.id}`,
+          au_cardio_id: a.id,
+          es_aptitud_cardio: true,
+          fecha: a.fecha,
+          fecha_comp: a.fecha,
+          fecha_fin: a.fecha,
+          fin: true,
+          usuario: a.tecnico,
+          solicitado_por: a.tecnico,
+          asignado: a.tecnico,
+          tipo_mantenimiento: "Aptitud de Uso Cardio",
+          resultado_general: a.resultado_general,
+          ric01_id: a.ric01_id,
+          etapas: [
+            { nombre: "Resumen técnico", resultado: estadoPreventivo, tiene_observaciones: false },
+            { nombre: "Mantenimiento de usuario", resultado: usuarioNoConforme ? "NO CONFORME" : "CONFORME", tiene_observaciones: observacionesEtapa2 },
+            { nombre: "Parámetros esenciales", resultado: parametrosNoConformes ? "NO CONFORME" : "CONFORME", tiene_observaciones: observacionesEtapa3 },
+            { nombre: "Verificación funcional", resultado: funcionalesNoConformes ? "NO CONFORME" : "CONFORME", tiene_observaciones: observacionesEtapa4 }
+          ],
+          consumos: [],
+          mediciones: [],
+          ric37: null
+        };
+      })
     ].sort((a, b) => new Date(b.fecha || 0) - new Date(a.fecha || 0));
 
     return res.json(historialCompleto);
