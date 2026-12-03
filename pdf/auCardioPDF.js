@@ -17,6 +17,19 @@ function tablaMediciones(items) {
     '</tbody></table>';
 }
 
+function tablaSeguridadElectrica(items) {
+  if (!items?.length) return '<p>El RIC37 no tiene determinaciones registradas.</p>';
+  return '<table class="tabla"><thead><tr><th>Verificación de seguridad eléctrica</th><th>Valor medido</th><th>Criterio de aceptación</th><th>Resultado</th><th>Observaciones</th></tr></thead><tbody>' +
+    items.map((x) => {
+      const noAplica = x.no_aplica === true;
+      const resultado = noAplica ? '<span class="na">NO APLICA</span>' : estado(x.conforme);
+      const medicion = noAplica ? '—' : (x.medicion == null ? '—' : esc(x.medicion));
+      const criterio = x.rango_aceptacion == null ? '—' : esc(x.rango_aceptacion);
+      return '<tr><td>' + esc(x.nombre || ('Determinación ' + x.determinacion)) + '</td><td>' + medicion + '</td><td>' + criterio + '</td><td>' + resultado + '</td><td>' + esc(x.observaciones || '') + '</td></tr>';
+    }).join('') +
+    '</tbody></table>';
+}
+
 function tablaMantenimiento(d) {
   const items = [
     ["Limpieza", d.mantenimiento_usuario_limpieza_ok],
@@ -73,6 +86,17 @@ export async function obtenerAptitudCardio(id) {
   );
   d.mediciones = mediciones.rows;
   d.ric37 = ric.rows[0] || null;
+  d.ric37Determinaciones = d.ric37
+    ? (await pool.query(
+        `SELECT tipo_registro, determinacion, numero_medicion, nombre, medicion,
+                rango_aceptacion, conforme, no_aplica, observaciones
+         FROM public.ric37_determinaciones
+         WHERE ric37_id = $1
+         ORDER BY CASE tipo_registro WHEN 'DETERMINACION' THEN 1 ELSE 2 END,
+                  determinacion NULLS LAST, numero_medicion NULLS LAST, id`,
+        [d.ric37.id]
+      )).rows
+    : [];
   d.resumenTecnico = await obtenerResumenTecnicoEquipo(d);
   const esenciales = d.mediciones.filter(x => x.grupo !== "VERIFICACION_FUNCIONAL");
   const funcionales = d.mediciones.filter(x => x.grupo === "VERIFICACION_FUNCIONAL");
@@ -152,6 +176,7 @@ export async function generarAptitudCardioPDF(id) {
     CONTROLES_USUARIO: tablaMantenimiento(d),
     OBSERVACIONES_USUARIO: esc(d.mantenimiento_usuario_observaciones || ""),
     RIC37: esc("#" + d.ric37.id + " · " + d.ric37.resultado_general + " · " + fecha(d.ric37.fecha)),
+    RIC37_DETERMINACIONES: tablaSeguridadElectrica(d.ric37Determinaciones),
     PARAMETROS: tablaMediciones(esenciales),
     FUNCIONALES: tablaMediciones(funcionales),
     RESULTADO_GENERAL: esc(d.resultado_general || "")
