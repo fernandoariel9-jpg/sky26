@@ -286,7 +286,7 @@ export async function obtenerHistorialEquipo(req, res) {
           String(a.ric37_resultado || "").trim().toUpperCase() !== "CONFORME";
         const funcionalesNoConformes = funcionales.some((m) => String(m.medicion || "").toUpperCase() === "NO CONFORME");
         const observacionesEtapa2 = Boolean(String(a.mantenimiento_usuario_observaciones || "").trim());
-        const observacionesEtapa3 = esenciales.some((m) => String(m.observaciones || "").trim()) || Boolean(a.ric37_tiene_observaciones);
+        const observacionesEtapa3 = esenciales.some((m) => String(m.observaciones || "").trim());
         const observacionesEtapa4 = funcionales.some((m) => String(m.observaciones || "").trim());
         return {
           id: `AU-CARDIO-${a.id}`,
