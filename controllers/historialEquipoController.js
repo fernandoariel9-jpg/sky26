@@ -305,7 +305,7 @@ export async function obtenerHistorialEquipo(req, res) {
           etapas: [
             { nombre: "Resumen técnico", resultado: estadoPreventivo, tiene_observaciones: false },
             { nombre: "Mantenimiento de usuario", resultado: usuarioNoConforme ? "NO CONFORME" : "CONFORME", tiene_observaciones: observacionesEtapa2 },
-            { nombre: "Parámetros esenciales", resultado: parametrosNoConformes ? "NO CONFORME" : "CONFORME", tiene_observaciones: observacionesEtapa3 },
+            { nombre: "Parámetros esenciales", resultado: parametrosNoConformes ? "NO CONFORME" : "CONFORME", tiene_observaciones: observacionesEtapa3, resultado_ric37: String(a.ric37_resultado || "SIN REGISTRO").trim().toUpperCase() },
             { nombre: "Verificación funcional", resultado: funcionalesNoConformes ? "NO CONFORME" : "CONFORME", tiene_observaciones: observacionesEtapa4 }
           ],
           consumos: [],
