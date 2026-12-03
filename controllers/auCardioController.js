@@ -14,123 +14,74 @@ export async function guardarAptitudCardio(req, res) {
     }
 
     const referencias = [50, 100, 200];
+    const evaluaciones = [];
     for (const referencia of referencias) {
-      if (!numeroPositivo(mediciones.potencias?.[referencia])) {
-        return res.status(400).json({ ok: false, error: `La medición de ${referencia} J es obligatoria y debe ser mayor que cero.` });
-      }
+      const valor = mediciones.potencias?.[referencia];
+      if (numeroPositivo(valor)) evaluaciones.push({
+        grupo: "ENERGIA", orden: referencia, parametro: `Energía de descarga ${referencia} J`,
+        valor_nominal: String(referencia), medicion: String(valor), unidad: "J",
+        rango_aceptacion: `${(referencia * 0.85).toFixed(1)} a ${(referencia * 1.15).toFixed(1)} J`,
+        conforme: dentroTolerancia(valor, referencia),
+        observaciones: mediciones.observaciones_potencia?.[referencia] || null
+      });
     }
-    if (!numeroPositivo(mediciones.potencia_max_fabricante) || !numeroPositivo(mediciones.potencia_max_medida)) {
-      return res.status(400).json({ ok: false, error: "Debe ingresar la potencia máxima del fabricante y la potencia máxima medida." });
-    }
-    if (!numeroNoNegativo(mediciones.sincronismo_ms) || Number(mediciones.sincronismo_ms) >= 60) {
-      if (!numeroNoNegativo(mediciones.sincronismo_ms)) return res.status(400).json({ ok: false, error: "El sincronismo es obligatorio y debe ser un número válido." });
-    }
-    if (!["Monofásica", "Bifásica"].includes(mediciones.tipo_onda) || typeof mediciones.onda_coincide !== "boolean") {
-      return res.status(400).json({ ok: false, error: "Debe indicar el tipo de onda y confirmar si coincide con la verificación." });
-    }
-    if (!numeroNoNegativo(mediciones.tiempo_carga_s)) {
-      return res.status(400).json({ ok: false, error: "El tiempo de carga es obligatorio y debe ser un número válido." });
-    }
-
-    const evaluaciones = [
-      ...referencias.map((j) => ({
-        grupo: "ENERGIA",
-        orden: j,
-        parametro: `Energía de descarga ${j} J`,
-        valor_nominal: String(j),
-        medicion: String(mediciones.potencias[j]),
-        unidad: "J",
-        rango_aceptacion: `${(j * 0.85).toFixed(1)} a ${(j * 1.15).toFixed(1)} J`,
-        conforme: dentroTolerancia(mediciones.potencias[j], j),
-        observaciones: mediciones.observaciones_potencia?.[j] || null
-      })),
-      {
-        grupo: "ENERGIA",
-        orden: 4,
-        parametro: "Potencia máxima",
-        valor_nominal: String(mediciones.potencia_max_fabricante),
-        medicion: String(mediciones.potencia_max_medida),
-        unidad: "J",
+    if (numeroPositivo(mediciones.potencia_max_fabricante) && numeroPositivo(mediciones.potencia_max_medida)) {
+      evaluaciones.push({
+        grupo: "ENERGIA", orden: 4, parametro: "Potencia máxima",
+        valor_nominal: String(mediciones.potencia_max_fabricante), medicion: String(mediciones.potencia_max_medida), unidad: "J",
         rango_aceptacion: `${(Number(mediciones.potencia_max_fabricante) * 0.85).toFixed(1)} a ${(Number(mediciones.potencia_max_fabricante) * 1.15).toFixed(1)} J`,
         conforme: dentroTolerancia(mediciones.potencia_max_medida, mediciones.potencia_max_fabricante),
         observaciones: mediciones.observacion_potencia_max || null
-      },
-      {
-        grupo: "SINCRONISMO",
-        orden: 1,
-        parametro: "Tiempo de sincronismo",
-        valor_nominal: "< 60",
-        medicion: String(mediciones.sincronismo_ms),
-        unidad: "ms",
-        rango_aceptacion: "< 60 ms",
-        conforme: Number(mediciones.sincronismo_ms) < 60,
-        observaciones: mediciones.observacion_sincronismo || null
-      },
-      {
-        grupo: "FORMA_ONDA",
-        orden: 1,
-        parametro: "Forma de onda",
-        valor_nominal: mediciones.tipo_onda,
-        medicion: mediciones.onda_coincide ? "Sí" : "No",
-        unidad: null,
-        rango_aceptacion: "Coincidencia con el tipo de onda seleccionado",
-        conforme: mediciones.onda_coincide,
-        observaciones: mediciones.observacion_onda || null
-      },
-      {
-        grupo: "CARGA",
-        orden: 1,
-        parametro: "Tiempo de carga",
-        valor_nominal: "< 15",
-        medicion: String(mediciones.tiempo_carga_s),
-        unidad: "s",
-        rango_aceptacion: "< 15 segundos",
-        conforme: Number(mediciones.tiempo_carga_s) < 15,
-        observaciones: mediciones.observacion_carga || null
-      }
-    ];
+      });
+    }
+    if (numeroNoNegativo(mediciones.sincronismo_ms)) evaluaciones.push({
+      grupo: "SINCRONISMO", orden: 1, parametro: "Tiempo de sincronismo",
+      valor_nominal: "< 60", medicion: String(mediciones.sincronismo_ms), unidad: "ms",
+      rango_aceptacion: "< 60 ms", conforme: Number(mediciones.sincronismo_ms) < 60,
+      observaciones: mediciones.observacion_sincronismo || null
+    });
+    if (["Monofásica", "Bifásica"].includes(mediciones.tipo_onda) && typeof mediciones.onda_coincide === "boolean") evaluaciones.push({
+      grupo: "FORMA_ONDA", orden: 1, parametro: "Forma de onda",
+      valor_nominal: mediciones.tipo_onda, medicion: mediciones.onda_coincide ? "Sí" : "No", unidad: null,
+      rango_aceptacion: "Coincidencia con el tipo de onda seleccionado", conforme: mediciones.onda_coincide,
+      observaciones: mediciones.observacion_onda || null
+    });
+    if (numeroNoNegativo(mediciones.tiempo_carga_s)) evaluaciones.push({
+      grupo: "CARGA", orden: 1, parametro: "Tiempo de carga",
+      valor_nominal: "< 15", medicion: String(mediciones.tiempo_carga_s), unidad: "s",
+      rango_aceptacion: "< 15 segundos", conforme: Number(mediciones.tiempo_carga_s) < 15,
+      observaciones: mediciones.observacion_carga || null
+    });
 
     const verificacionesFuncionales = req.body?.verificaciones_funcionales;
+    const codigos = ["alarmas_ecg", "impresion_registro", "descarga_automatica", "paletas_internas"];
+    const nombres = {
+      alarmas_ecg: "Activación de alarmas de ECG alta y baja",
+      impresion_registro: "Impresión de registro",
+      descarga_automatica: "Descarga automática",
+      paletas_internas: "Paletas internas"
+    };
     if (verificacionesFuncionales !== null && verificacionesFuncionales !== undefined) {
-      const codigos = ["alarmas_ecg", "impresion_registro", "descarga_automatica", "paletas_internas"];
       if (!Array.isArray(verificacionesFuncionales)) {
         return res.status(400).json({ ok: false, error: "El formato de las verificaciones funcionales no es válido." });
       }
       const recibidas = new Map(verificacionesFuncionales.map((item) => [item.codigo, item]));
-      for (const codigo of codigos) {
-        const item = recibidas.get(codigo);
-        if (!item || !["CONFORME", "NO CONFORME", "NO APLICA"].includes(item.estado)) {
-          return res.status(400).json({ ok: false, error: "Debe completar las cuatro verificaciones funcionales con una respuesta válida." });
-        }
-        if (item.estado === "NO CONFORME" && !String(item.observaciones || "").trim()) {
-          return res.status(400).json({ ok: false, error: "Debe agregar observaciones para cada verificación funcional no conforme." });
-        }
-      }
-      const nombres = {
-        alarmas_ecg: "Activación de alarmas de ECG alta y baja",
-        impresion_registro: "Impresión de registro",
-        descarga_automatica: "Descarga automática",
-        paletas_internas: "Paletas internas"
-      };
       codigos.forEach((codigo, indice) => {
         const item = recibidas.get(codigo);
+        if (!item || !["CONFORME", "NO CONFORME", "NO APLICA"].includes(item.estado)) return;
         evaluaciones.push({
-          grupo: "VERIFICACION_FUNCIONAL",
-          orden: indice + 1,
-          parametro: nombres[codigo],
-          valor_nominal: "Verificación funcional",
-          medicion: item.estado,
-          unidad: null,
+          grupo: "VERIFICACION_FUNCIONAL", orden: indice + 1, parametro: nombres[codigo],
+          valor_nominal: "Verificación funcional", medicion: item.estado, unidad: null,
           rango_aceptacion: "Conforme / No conforme / No aplica",
           conforme: item.estado !== "NO CONFORME",
-          observaciones: item.estado === "NO CONFORME" ? String(item.observaciones).trim() : null
+          observaciones: item.estado === "NO CONFORME" ? String(item.observaciones || "").trim() || null : null
         });
       });
     }
 
     const sinObservacion = evaluaciones.find((item) => item.conforme === false && !String(item.observaciones || "").trim());
     if (sinObservacion) {
-      return res.status(400).json({ ok: false, error: `Debe completar la observación del parámetro no conforme: ${sinObservacion.parametro}.` });
+      return res.status(400).json({ ok: false, error: `Agregue una observación para el parámetro no conforme: ${sinObservacion.parametro}.` });
     }
 
     await client.query("BEGIN");
@@ -143,37 +94,24 @@ export async function guardarAptitudCardio(req, res) {
       return res.status(409).json({ ok: false, error: "El equipo seleccionado no coincide con el registro de la base de datos." });
     }
 
-    if (!mantenimiento_usuario_id) {
-      await client.query("ROLLBACK");
-      return res.status(409).json({ ok: false, error: "No existe un mantenimiento de usuario conforme asociado a esta evaluación." });
+    let mantenimiento = null;
+    if (mantenimiento_usuario_id) {
+      const mantenimientoResult = await client.query(
+        "SELECT id, equipo_id, numero_serie, fecha, limpieza_ok, integridad_ok, verificacion_funcional_ok, capacitacion_personal_ok, observaciones, usuario_nombre, usuario_mail, tarea_id FROM public.mantenimientos_usuario WHERE id = $1 AND equipo_id = $2",
+        [mantenimiento_usuario_id, equipo.id]
+      );
+      if (!mantenimientoResult.rowCount) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({ ok: false, error: "El mantenimiento de usuario seleccionado no corresponde al equipo." });
+      }
+      mantenimiento = mantenimientoResult.rows[0];
     }
 
-    const mantenimientoResult = await client.query(
-      "SELECT id, equipo_id, numero_serie, fecha, limpieza_ok, integridad_ok, verificacion_funcional_ok, capacitacion_personal_ok, observaciones, usuario_nombre, usuario_mail, tarea_id FROM public.mantenimientos_usuario WHERE id = $1 AND equipo_id = $2",
-      [mantenimiento_usuario_id, equipo.id]
-    );
-    if (!mantenimientoResult.rowCount) {
-      await client.query("ROLLBACK");
-      return res.status(409).json({ ok: false, error: "El mantenimiento de usuario seleccionado no corresponde al equipo." });
-    }
-    const mantenimiento = mantenimientoResult.rows[0];
-    const controlesMantenimiento = [mantenimiento.limpieza_ok, mantenimiento.integridad_ok, mantenimiento.verificacion_funcional_ok, mantenimiento.capacitacion_personal_ok];
-    if (!controlesMantenimiento.every((valor) => typeof valor === "boolean")) {
-      await client.query("ROLLBACK");
-      return res.status(409).json({ ok: false, error: "El mantenimiento de usuario tiene controles sin responder." });
-    }
-    if (controlesMantenimiento.some((valor) => valor === false) && !String(mantenimiento.observaciones || "").trim()) {
-      await client.query("ROLLBACK");
-      return res.status(409).json({ ok: false, error: "El mantenimiento de usuario tiene controles no conformes sin observaciones." });
-    }
     const ric37Result = await client.query(
       "SELECT id, resultado_general FROM public.ric37 WHERE equipo_id = $1 ORDER BY fecha DESC NULLS LAST, id DESC LIMIT 1",
       [equipo.id]
     );
-    if (!ric37Result.rowCount || !String(ric37Result.rows[0].resultado_general || "").trim()) {
-      await client.query("ROLLBACK");
-      return res.status(409).json({ ok: false, error: "Debe finalizar el RIC37 asociado al equipo antes de guardar la Aptitud de Uso Cardio." });
-    }
+    const ric37Resultado = ric37Result.rows[0]?.resultado_general || null;
 
     if (ric01_id) {
       const tarea = await client.query("SELECT id, numero_serie, equipo_id FROM public.ric01 WHERE id = $1", [ric01_id]);
@@ -184,7 +122,17 @@ export async function guardarAptitudCardio(req, res) {
       }
     }
 
-    const resultado = evaluaciones.some((item) => item.conforme === false) || controlesMantenimiento.some((valor) => valor === false) || String(ric37Result.rows[0].resultado_general).trim().toUpperCase() !== "CONFORME" ? "NO CONFORME" : "CONFORME";
+    const cantidadEsenciales = evaluaciones.filter((item) => item.grupo !== "VERIFICACION_FUNCIONAL").length;
+    const cantidadFuncionales = evaluaciones.filter((item) => item.grupo === "VERIFICACION_FUNCIONAL").length;
+    const controlesUsuarioCompletos = mantenimiento &&
+      [mantenimiento.limpieza_ok, mantenimiento.integridad_ok, mantenimiento.verificacion_funcional_ok, mantenimiento.capacitacion_personal_ok].every((valor) => typeof valor === "boolean");
+    const completa = cantidadEsenciales === 7 && cantidadFuncionales === 4 &&
+      Boolean(controlesUsuarioCompletos) && Boolean(String(ric37Resultado || "").trim());
+    const resultado = evaluaciones.some((item) => item.conforme === false) ||
+      (mantenimiento && [mantenimiento.limpieza_ok, mantenimiento.integridad_ok, mantenimiento.verificacion_funcional_ok, mantenimiento.capacitacion_personal_ok].some((valor) => valor === false)) ||
+      String(ric37Resultado || "").trim().toUpperCase() === "NO CONFORME"
+      ? "NO CONFORME" : completa ? "CONFORME" : "PENDIENTE";
+
     let cabecera;
     if (evaluacion_id) {
       cabecera = await client.query(
@@ -199,23 +147,16 @@ export async function guardarAptitudCardio(req, res) {
          RETURNING id, fecha, resultado_general`,
         [ric01_id || null, equipo.id, equipo.numero_serie, equipoDB.rows[0].descripcion,
          equipoDB.rows[0].marca_modelo, equipoDB.rows[0].area, equipoDB.rows[0].servicio,
-         req.personal.id, req.personal.nombre, resultado, mantenimiento.id, mantenimiento.fecha,
-         mantenimiento.limpieza_ok, mantenimiento.integridad_ok, mantenimiento.verificacion_funcional_ok,
-         mantenimiento.capacitacion_personal_ok, mantenimiento.observaciones, mantenimiento.usuario_nombre,
-         mantenimiento.usuario_mail, mantenimiento.tarea_id, evaluacion_id]
+         req.personal.id, req.personal.nombre, resultado,
+         mantenimiento?.id || null, mantenimiento?.fecha || null, mantenimiento?.limpieza_ok ?? null,
+         mantenimiento?.integridad_ok ?? null, mantenimiento?.verificacion_funcional_ok ?? null,
+         mantenimiento?.capacitacion_personal_ok ?? null, mantenimiento?.observaciones || null,
+         mantenimiento?.usuario_nombre || null, mantenimiento?.usuario_mail || null, mantenimiento?.tarea_id || null,
+         evaluacion_id]
       );
       if (!cabecera.rowCount) {
         await client.query("ROLLBACK");
         return res.status(404).json({ ok: false, error: "No se encontró la evaluación AU Cardio indicada para este equipo." });
-      }
-      if (verificacionesFuncionales === null || verificacionesFuncionales === undefined) {
-        const funcionalesPrevias = await client.query(
-          `SELECT grupo, orden, parametro, valor_nominal, medicion, unidad, rango_aceptacion, conforme, observaciones
-           FROM public.au_cardio_mediciones
-           WHERE au_cardio_id = $1 AND grupo = 'VERIFICACION_FUNCIONAL'`,
-          [evaluacion_id]
-        );
-        evaluaciones.push(...funcionalesPrevias.rows);
       }
       await client.query("DELETE FROM public.au_cardio_mediciones WHERE au_cardio_id=$1", [evaluacion_id]);
     } else {
@@ -226,9 +167,10 @@ export async function guardarAptitudCardio(req, res) {
          RETURNING id,fecha,resultado_general`,
         [ric01_id || null,equipo.id,equipo.numero_serie,equipoDB.rows[0].descripcion,equipoDB.rows[0].marca_modelo,
          equipoDB.rows[0].area,equipoDB.rows[0].servicio,req.personal.id,req.personal.nombre,resultado,
-         mantenimiento.id,mantenimiento.fecha,mantenimiento.limpieza_ok,mantenimiento.integridad_ok,
-         mantenimiento.verificacion_funcional_ok,mantenimiento.capacitacion_personal_ok,mantenimiento.observaciones,
-         mantenimiento.usuario_nombre,mantenimiento.usuario_mail,mantenimiento.tarea_id]
+         mantenimiento?.id || null,mantenimiento?.fecha || null,mantenimiento?.limpieza_ok ?? null,
+         mantenimiento?.integridad_ok ?? null,mantenimiento?.verificacion_funcional_ok ?? null,
+         mantenimiento?.capacitacion_personal_ok ?? null,mantenimiento?.observaciones || null,
+         mantenimiento?.usuario_nombre || null,mantenimiento?.usuario_mail || null,mantenimiento?.tarea_id || null]
       );
     }
 
@@ -242,7 +184,7 @@ export async function guardarAptitudCardio(req, res) {
       );
     }
     await client.query("COMMIT");
-    return res.status(201).json({ ok: true, id: cabecera.rows[0].id, fecha: cabecera.rows[0].fecha, resultado_general: resultado });
+    return res.status(201).json({ ok: true, id: cabecera.rows[0].id, fecha: cabecera.rows[0].fecha, resultado_general: resultado, parcial: !completa });
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});
     console.error("Error guardando AU Cardio:", error);
@@ -251,7 +193,6 @@ export async function guardarAptitudCardio(req, res) {
     client.release();
   }
 }
-
 
 export async function obtenerUltimaAptitudCardio(req, res) {
   const equipoId = Number(req.params.equipoId);
