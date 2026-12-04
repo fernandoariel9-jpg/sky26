@@ -1202,6 +1202,7 @@ app.post("/api/equipos", async (req, res) => {
     encargado,
     area,
     periodo,
+    periodo_ap_uso,
     ultimo_mant,
     fecha_alta,
     fecha_baja,
@@ -1239,6 +1240,7 @@ app.post("/api/equipos", async (req, res) => {
         encargado,
         area,
         periodo,
+        periodo_ap_uso,
         ultimo_mant,
         fecha_alta,
         fecha_baja,
@@ -1247,7 +1249,7 @@ app.post("/api/equipos", async (req, res) => {
       )
       VALUES
       (
-        $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13
+        $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14
       )
       RETURNING *
       `,
@@ -1260,6 +1262,7 @@ app.post("/api/equipos", async (req, res) => {
         encargado,
         area,
         periodo,
+        periodo_ap_uso,
         ultimo_mant,
         fecha_alta || new Date(),
         fecha_baja,
@@ -1314,12 +1317,13 @@ app.put("/api/equipos/:id", async (req, res) => {
         encargado = $6,
         area = $7,
         periodo = $8,
-        ultimo_mant = $9,
-        fecha_alta = $10,
-        fecha_baja = $11,
-        estado = $12,
-        imagen = $13
-      WHERE id = $14
+        periodo_ap_uso = $9,
+        ultimo_mant = $10,
+        fecha_alta = $11,
+        fecha_baja = $12,
+        estado = $13,
+        imagen = $14
+      WHERE id = $15
       RETURNING *
       `,
       [
@@ -1331,6 +1335,7 @@ app.put("/api/equipos/:id", async (req, res) => {
         encargado,
         area,
         periodo,
+        periodo_ap_uso,
         ultimo_mant,
         fecha_alta,
         fecha_baja,
