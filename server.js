@@ -1297,6 +1297,7 @@ app.put("/api/equipos/:id", async (req, res) => {
     encargado,
     area,
     periodo,
+    periodo_ap_uso,
     ultimo_mant,
     fecha_alta,
     fecha_baja,
