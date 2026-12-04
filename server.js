@@ -3955,6 +3955,20 @@ app.put("/api/ia/corregir/:id", async (req, res) => {
 });
 
 // ----------------- SERVIDOR -----------------
+// Migración aditiva para registrar la periodicidad y la última finalización de AU.
+// IF NOT EXISTS permite reiniciar el servicio sin alterar datos existentes.
+try {
+  await pool.query(`
+    ALTER TABLE equipos
+      ADD COLUMN IF NOT EXISTS fecha_ap_uso DATE,
+      ADD COLUMN IF NOT EXISTS periodo_ap_uso INTEGER
+  `);
+  console.log("Columnas de aptitud de uso verificadas en equipos.");
+} catch (error) {
+  console.error("No se pudo preparar el esquema de aptitud de uso:", error);
+  process.exit(1);
+}
+
 app.listen(PORT, () => {
   console.log(`Servidor ejecutándose en el puerto ${PORT}`);
 });
