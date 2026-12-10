@@ -989,7 +989,20 @@ WHERE UPPER(TRIM(diagnostico)) = UPPER(TRIM(r.diagnostico))
   END AS soluciones_posibles
 
 FROM ric01 r
-LEFT JOIN usuarios u ON LOWER(TRIM(r.usuario)) = LOWER(TRIM(u.mail)) OR LOWER(TRIM(r.usuario)) = LOWER(TRIM(u.nombre))
+LEFT JOIN LATERAL (
+  SELECT u1.movil
+  FROM usuarios u1
+  WHERE LOWER(TRIM(r.usuario)) = LOWER(TRIM(u1.mail))
+     OR LOWER(TRIM(r.usuario)) = LOWER(TRIM(u1.nombre))
+  ORDER BY
+    CASE
+      WHEN LOWER(TRIM(r.solicitado_por)) = LOWER(TRIM(u1.mail)) THEN 0
+      WHEN LOWER(TRIM(r.usuario)) = LOWER(TRIM(u1.mail)) THEN 1
+      ELSE 2
+    END,
+    u1.id
+  LIMIT 1
+) u ON TRUE
     `;
     let params = [];
 
