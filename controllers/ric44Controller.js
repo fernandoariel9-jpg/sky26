@@ -340,3 +340,20 @@ export async function enviarRIC44Drive(req, res) {
     res.status(500).json({ ok: false, error: error.message || "No se pudo enviar RIC44 a Drive" });
   }
 }
+
+
+export async function obtenerUltimoRIC44PorEquipo(req, res) {
+  try {
+    const numeroSerie = String(req.params.numero_serie || "").trim();
+    if (!numeroSerie) return res.status(400).json({ ok: false, error: "Número de serie obligatorio" });
+    const result = await pool.query(
+      "SELECT * FROM ric44 WHERE numero_serie = $1 ORDER BY fecha_registro DESC NULLS LAST, id DESC LIMIT 1",
+      [numeroSerie]
+    );
+    if (!result.rows.length) return res.status(404).json({ ok: false, error: "No existe un RIC44 guardado para este equipo" });
+    return res.json({ ok: true, ric44: result.rows[0] });
+  } catch (error) {
+    console.error("Error recuperando RIC44 por equipo:", error);
+    return res.status(500).json({ ok: false, error: error.message || "No se pudo recuperar el RIC44" });
+  }
+}
