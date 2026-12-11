@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="es">
+<head><meta charset="UTF-8"><style>
+@page{size:A4;margin:12mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#222;font-size:11px}
+.header{border:2px solid #333;padding:14px;text-align:center;margin-bottom:14px}.header h1{font-size:18px;margin:0 0 5px}.header h2{font-size:14px;margin:0}
+.codigo{font-size:20px;font-weight:bold;margin-top:8px}
+.seccion{border:1px solid #999;margin:10px 0;page-break-inside:avoid}.titulo{background:#e5e7eb;padding:7px;font-weight:bold;border-bottom:1px solid #999}
+table{width:100%;border-collapse:collapse}td{padding:7px;border:1px solid #ccc;vertical-align:top}.etiqueta{font-weight:bold;background:#f7f7f7;width:22%}
+.texto{padding:9px;white-space:pre-wrap;min-height:28px}.imagen{text-align:center;padding:10px}.imagen img{max-width:100%;max-height:260px;object-fit:contain}
+.firmas{display:flex;gap:40px;margin-top:45px}.firma{flex:1;text-align:center;border-top:1px solid #333;padding-top:6px}
+.footer{margin-top:24px;border-top:1px solid #aaa;padding-top:7px;color:#666;font-size:9px}
+</style></head><body>
+<div class="header"><h1>SISTEMA DE GESTIÓN DE LA CALIDAD</h1><h2>REGISTRO DE OBSOLESCENCIA DE EQUIPAMIENTO</h2><div class="codigo">RIC44</div><div>Fecha de registro: {{FECHA}}</div></div>
+<div class="seccion"><div class="titulo">1. IDENTIFICACIÓN DEL EQUIPO</div><table>
+<tr><td class="etiqueta">Equipo</td><td>{{DESCRIPCION}}</td><td class="etiqueta">Nº de serie</td><td>{{SERIE}}</td></tr>
+<tr><td class="etiqueta">Marca / Modelo</td><td>{{MARCA_MODELO}}</td><td class="etiqueta">Área</td><td>{{AREA}}</td></tr>
+<tr><td class="etiqueta">Servicio</td><td>{{SERVICIO}}</td><td class="etiqueta">Subservicio</td><td>{{SUB_SERVICIO}}</td></tr>
+<tr><td class="etiqueta">Encargado</td><td>{{ENCARGADO}}</td><td class="etiqueta">Técnico</td><td>{{TECNICO}}</td></tr></table></div>
+<div class="seccion"><div class="titulo">2. CRITERIO DE OBSOLESCENCIA</div><div class="texto"><b>{{CRITERIO}}</b></div><div class="texto">{{AMPLIAR}}</div></div>
+<div class="seccion"><div class="titulo">3. DISPOSICIÓN FINAL</div><div class="texto">{{DISPOSICION}}</div></div>
+<div class="seccion"><div class="titulo">4. ESTADÍSTICAS DEL EQUIPO</div><table>
+<tr><td class="etiqueta">Mantenimientos correctivos</td><td>{{CORRECTIVOS}}</td><td class="etiqueta">Mantenimientos preventivos</td><td>{{PREVENTIVOS}}</td></tr>
+<tr><td class="etiqueta">Días fuera de servicio</td><td>{{DIAS_FUERA}}</td><td class="etiqueta">Equipos similares</td><td>{{SIMILARES}}</td></tr></table></div>
+<div class="seccion"><div class="titulo">5. OBSERVACIONES</div><div class="texto">{{OBSERVACIONES}}</div></div>
+{{IMAGEN}}
+<div class="firmas"><div class="firma">{{TECNICO}}<br>Técnico responsable</div><div class="firma">Firma y aclaración<br>Responsable del servicio</div></div>
+<div class="footer">Documento generado automáticamente por Sky26 · RIC44 · {{ANIO}}</div>
+</body></html>
