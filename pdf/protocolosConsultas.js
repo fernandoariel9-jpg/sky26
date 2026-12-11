@@ -361,10 +361,10 @@ export async function obtenerRIC64(id) {
 export async function obtenerRIC44(id) {
     const idNumerico = Number(id);
     if (!Number.isInteger(idNumerico) || idNumerico <= 0) {
-        throw new Error(\`ID RIC44 inválido: \${id}\`);
+        throw new Error(`ID RIC44 inválido: ${id}`);
     }
 
-    const { rows } = await pool.query(\`
+    const { rows } = await pool.query(`
         SELECT
             r.*,
             e.descripcion AS descripcion_equipo,
@@ -379,8 +379,8 @@ export async function obtenerRIC44(id) {
         LEFT JOIN equipos e ON e.id = r.equipo_id
         WHERE r.id = $1
         LIMIT 1
-    \`, [idNumerico]);
+    `, [idNumerico]);
 
-    if (!rows.length) throw new Error(\`RIC44 no encontrado para id=\${idNumerico}\`);
+    if (!rows.length) throw new Error(`RIC44 no encontrado para id=${idNumerico}`);
     return rows[0];
 }
