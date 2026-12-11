@@ -1,4 +1,7 @@
 import pool from "../db.js";
+import { obtenerRIC44 } from "../pdf/protocolosConsultas.js";
+import { generarRIC44PDF } from "../pdf/ric44PDF.js";
+import { obtenerCarpetaRIC29, subirPDFDrive } from "../googleDrive.js";
 
 export async function guardarRIC44(req, res) {
   const client = await pool.connect();
@@ -291,5 +294,49 @@ export async function obtenerEstadisticasRIC44(req, res) {
       ok: false,
       error: error.message
     });
+  }
+}
+
+
+export async function generarPDFRIC44(req, res) {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: "ID RIC44 inválido" });
+    }
+    const resultado = await generarRIC44PDF(id);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", 'inline; filename="' + resultado.nombreArchivo + '"');
+    res.send(resultado.pdf);
+  } catch (error) {
+    console.error("Error generando PDF RIC44:", error);
+    res.status(500).json({ error: error.message || "No se pudo generar el PDF RIC44" });
+  }
+}
+
+export async function enviarRIC44Drive(req, res) {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ ok: false, error: "ID RIC44 inválido" });
+    }
+    const datos = await obtenerRIC44(id);
+    const resultadoPDF = await generarRIC44PDF(id);
+    const carpeta = await obtenerCarpetaRIC29(datos.servicio || datos.servicio_equipo, datos.sub_servicio || datos.sub_servicio_equipo);
+    const archivo = await subirPDFDrive({
+      pdf: resultadoPDF.pdf,
+      nombreArchivo: resultadoPDF.nombreArchivo,
+      carpetaId: carpeta.id
+    });
+    res.json({
+      ok: true,
+      mensaje: "RIC44 enviado correctamente a Google Drive",
+      ric44_id: id,
+      archivo: { id: archivo.id, name: archivo.name, webViewLink: archivo.webViewLink },
+      carpeta: { id: carpeta.id, nombre: carpeta.name }
+    });
+  } catch (error) {
+    console.error("Error enviando RIC44 a Drive:", error);
+    res.status(500).json({ ok: false, error: error.message || "No se pudo enviar RIC44 a Drive" });
   }
 }
