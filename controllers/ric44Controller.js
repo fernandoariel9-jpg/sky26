@@ -1,5 +1,5 @@
 import pool from "../db.js";
-import { obtenerRIC44 } from "../pdf/protocolosConsultas.js";
+import { obtenerRIC44 as obtenerDatosRIC44 } from "../pdf/protocolosConsultas.js";
 import { generarRIC44PDF } from "../pdf/ric44PDF.js";
 import { obtenerCarpetaRIC29, subirPDFDrive } from "../googleDrive.js";
 
@@ -320,7 +320,7 @@ export async function enviarRIC44Drive(req, res) {
     if (!Number.isInteger(id) || id <= 0) {
       return res.status(400).json({ ok: false, error: "ID RIC44 inválido" });
     }
-    const datos = await obtenerRIC44(id);
+    const datos = await obtenerDatosRIC44(id);
     const resultadoPDF = await generarRIC44PDF(id);
     const carpeta = await obtenerCarpetaRIC29(datos.servicio || datos.servicio_equipo, datos.sub_servicio || datos.sub_servicio_equipo);
     const archivo = await subirPDFDrive({
