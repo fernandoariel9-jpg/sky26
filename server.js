@@ -32,7 +32,8 @@ import {
   listarRIC44,
   obtenerEstadisticasRIC44,
   generarPDFRIC44,
-  enviarRIC44Drive
+  enviarRIC44Drive,
+  obtenerUltimoRIC44PorEquipo
 } from "./controllers/ric44Controller.js";
 import {
   obtenerEstadisticasEquipo
@@ -1409,6 +1410,7 @@ app.post("/api/ric44", guardarRIC44);
 app.get("/api/ric44", listarRIC44);
 
 app.get("/api/ric44/estadisticas/:numero_serie", obtenerEstadisticasRIC44);
+app.get("/api/ric44/por-equipo/:numero_serie", obtenerUltimoRIC44PorEquipo);
 app.get("/api/ric44/:id/pdf", generarPDFRIC44);
 app.post("/api/ric44/:id/drive", enviarRIC44Drive);
 
