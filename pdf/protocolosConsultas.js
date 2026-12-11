@@ -352,3 +352,35 @@ export async function obtenerRIC64(id) {
         temperaturas: temperaturas.rows
     };
 }
+
+
+// =====================================================
+// RIC44 - REGISTRO DE OBSOLESCENCIA
+// =====================================================
+
+export async function obtenerRIC44(id) {
+    const idNumerico = Number(id);
+    if (!Number.isInteger(idNumerico) || idNumerico <= 0) {
+        throw new Error(\`ID RIC44 inválido: \${id}\`);
+    }
+
+    const { rows } = await pool.query(\`
+        SELECT
+            r.*,
+            e.descripcion AS descripcion_equipo,
+            e.marca_modelo AS marca_modelo_equipo,
+            e.numero_serie AS numero_serie_equipo,
+            e.area AS area_equipo,
+            e.servicio AS servicio_equipo,
+            e.sub_servicio AS sub_servicio_equipo,
+            e.encargado AS encargado_equipo,
+            e.estado AS estado_equipo
+        FROM ric44 r
+        LEFT JOIN equipos e ON e.id = r.equipo_id
+        WHERE r.id = $1
+        LIMIT 1
+    \`, [idNumerico]);
+
+    if (!rows.length) throw new Error(\`RIC44 no encontrado para id=\${idNumerico}\`);
+    return rows[0];
+}
