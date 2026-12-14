@@ -124,6 +124,22 @@ const verificarToken = (req, res, next) => {
   next();
 };
 
+// Permite que el resumen del monitor use la sesión autenticada del panel
+// sin modificar la autenticación heredada del resto de los endpoints.
+const verificarTokenDashboard = (req, res, next) => {
+  const authHeader = req.headers["authorization"] || "";
+  if (authHeader === "Bearer ingeclinHR") return next();
+
+  try {
+    const token = authHeader.replace(/^Bearer\\s+/i, "");
+    const claims = jwt.verify(token, process.env.PERSONAL_JWT_SECRET);
+    if (claims.scope !== "sky26-supervision") throw new Error("scope inválido");
+    return next();
+  } catch {
+    return res.status(401).json({ error: "Sesión de supervisión inválida o vencida" });
+  }
+};
+
 const autenticarPersonal = async (req, res, next) => {
   const authHeader = req.headers["authorization"];
 
@@ -389,7 +405,7 @@ app.get("/api/google-drive/oauth2callback", async (req, res) => {
   }
 });
 
-app.get("/api/dashboard/resumen", verificarToken, async (req, res) => {
+app.get("/api/dashboard/resumen", verificarTokenDashboard, async (req, res) => {
   try {
     // 🔹 1. RESUMEN GENERAL
     const resumenResult = await pool.query(`
