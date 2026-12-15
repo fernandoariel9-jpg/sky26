@@ -131,7 +131,7 @@ const verificarTokenDashboard = (req, res, next) => {
   if (authHeader === "Bearer ingeclinHR") return next();
 
   try {
-    const token = authHeader.replace(/^Bearer\\s+/i, "");
+    const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
     const claims = jwt.verify(token, process.env.PERSONAL_JWT_SECRET);
     if (claims.scope !== "sky26-supervision") throw new Error("scope inválido");
     return next();
