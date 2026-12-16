@@ -2976,63 +2976,302 @@ app.put("/tareas/:id/solucion", async (req, res) => {
   }
 });
 
+
+// ============================================================
+// CONFIRMACIÓN DE FINALIZACIÓN DE TAREAS POR EL USUARIO
+// ============================================================
+
+async function asegurarColumnasConfirmacionTareas() {
+  await pool.query(`
+    ALTER TABLE ric01
+      ADD COLUMN IF NOT EXISTS completada BOOLEAN NOT NULL DEFAULT FALSE,
+      ADD COLUMN IF NOT EXISTS fecha_completada TIMESTAMP WITHOUT TIME ZONE,
+      ADD COLUMN IF NOT EXISTS fecha_limite_confirmacion TIMESTAMP WITHOUT TIME ZONE,
+      ADD COLUMN IF NOT EXISTS confirmacion_usuario VARCHAR(20),
+      ADD COLUMN IF NOT EXISTS fecha_confirmacion TIMESTAMP WITHOUT TIME ZONE,
+      ADD COLUMN IF NOT EXISTS motivo_rechazo TEXT,
+      ADD COLUMN IF NOT EXISTS tipo_finalizacion VARCHAR(30);
+    ALTER TABLE usuarios
+      ADD COLUMN IF NOT EXISTS suscripcion_push TEXT;
+  `);
+}
+await asegurarColumnasConfirmacionTareas();
+
+async function notificarUsuarioSolicitante(tarea) {
+  try {
+    const identificadores = [
+      String(tarea.solicitado_por || "").trim().toLowerCase(),
+      String(tarea.usuario || "").trim().toLowerCase()
+    ].filter(Boolean);
+    if (!identificadores.length) return false;
+
+    const usuarioResult = await pool.query(
+      `SELECT id, nombre, mail, suscripcion_push
+       FROM usuarios
+       WHERE LOWER(TRIM(COALESCE(mail, ''))) = ANY($1::text[])
+          OR LOWER(TRIM(COALESCE(nombre, ''))) = ANY($1::text[])
+       ORDER BY CASE
+         WHEN LOWER(TRIM(COALESCE(mail, ''))) = ANY($1::text[]) THEN 0
+         ELSE 1 END
+       LIMIT 1`,
+      [identificadores]
+    );
+    const usuario = usuarioResult.rows[0];
+    if (!usuario?.suscripcion_push) return false;
+
+    await webpush.sendNotification(
+      typeof usuario.suscripcion_push === "string"
+        ? JSON.parse(usuario.suscripcion_push)
+        : usuario.suscripcion_push,
+      JSON.stringify({
+        title: `Tarea #${tarea.id} completada`,
+        body: `${tarea.tarea || tarea.descripcion || "El personal técnico informó que el trabajo está terminado"}. ¿Desea finalizar la tarea? Abra IC-SkyApp para responder SÍ o NO.`,
+        icon: "/icon-192x192.png",
+        badge: "/icon-192x192.png",
+        url: "/"
+      })
+    );
+    return true;
+  } catch (error) {
+    console.error("Error notificando al usuario solicitante:", error);
+    return false;
+  }
+}
+
+// El personal marca que terminó el trabajo. La tarea todavía no se finaliza.
+app.put("/tareas/:id/completada", async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ error: "ID de tarea inválido" });
+  }
+
+  try {
+    const result = await pool.query(
+      `UPDATE ric01
+       SET completada = TRUE,
+           fecha_completada = CURRENT_TIMESTAMP,
+           fecha_limite_confirmacion = CURRENT_TIMESTAMP + INTERVAL '48 hours',
+           confirmacion_usuario = 'pendiente',
+           fecha_confirmacion = NULL,
+           motivo_rechazo = NULL,
+           tipo_finalizacion = NULL
+       WHERE id = $1 AND fin = FALSE
+       RETURNING *`,
+      [id]
+    );
+    if (!result.rows.length) {
+      return res.status(404).json({ error: "Tarea inexistente o ya finalizada" });
+    }
+
+    const notificada = await notificarUsuarioSolicitante(result.rows[0]);
+    res.json({
+      ok: true,
+      tarea: result.rows[0],
+      notificacion_enviada: notificada,
+      mensaje: notificada
+        ? "Trabajo marcado como completado. Se notificó al usuario."
+        : "Trabajo marcado como completado. El usuario no tiene una suscripción push activa."
+    });
+  } catch (error) {
+    console.error("Error marcando tarea como completada:", error);
+    res.status(500).json({ error: "No se pudo marcar la tarea como completada" });
+  }
+});
+
+// El usuario confirma o rechaza. El rechazo exige un motivo.
+app.post("/tareas/:id/confirmacion", async (req, res) => {
+  const id = Number(req.params.id);
+  const { respuesta, motivo, usuario_mail, usuario_nombre } = req.body;
+  const decision = String(respuesta || "").trim().toLowerCase();
+  const mail = String(usuario_mail || "").trim().toLowerCase();
+  const nombre = String(usuario_nombre || "").trim().toLowerCase();
+
+  if (!Number.isInteger(id) || id <= 0 || !["si", "no"].includes(decision)) {
+    return res.status(400).json({ error: "Datos de confirmación inválidos" });
+  }
+  if (!mail && !nombre) {
+    return res.status(400).json({ error: "No se pudo identificar al usuario" });
+  }
+  if (decision === "no" && !String(motivo || "").trim()) {
+    return res.status(400).json({ error: "Debe indicar el motivo del rechazo" });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const tareaResult = await client.query(
+      `SELECT * FROM ric01 WHERE id = $1 FOR UPDATE`,
+      [id]
+    );
+    const tarea = tareaResult.rows[0];
+    if (!tarea) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ error: "Tarea no encontrada" });
+    }
+
+    const identidadesTarea = [
+      String(tarea.usuario || "").trim().toLowerCase(),
+      String(tarea.solicitado_por || "").trim().toLowerCase()
+    ].filter(Boolean);
+    if (![mail, nombre].filter(Boolean).some((v) => identidadesTarea.includes(v))) {
+      await client.query("ROLLBACK");
+      return res.status(403).json({ error: "La tarea no pertenece al usuario identificado" });
+    }
+    if (!tarea.completada || tarea.fin || tarea.confirmacion_usuario !== "pendiente") {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ error: "La tarea ya no está esperando confirmación" });
+    }
+    if (tarea.fecha_limite_confirmacion && new Date(tarea.fecha_limite_confirmacion) <= new Date()) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ error: "El plazo de confirmación venció. Actualice la lista de tareas." });
+    }
+
+    let actualizada;
+    if (decision === "si") {
+      const update = await client.query(
+        `UPDATE ric01
+         SET fin = TRUE,
+             fecha_fin = CURRENT_TIMESTAMP,
+             completada = TRUE,
+             confirmacion_usuario = 'si',
+             fecha_confirmacion = CURRENT_TIMESTAMP,
+             tipo_finalizacion = 'confirmada',
+             motivo_rechazo = NULL
+         WHERE id = $1 RETURNING *`,
+        [id]
+      );
+      actualizada = update.rows[0];
+      if (actualizada.numero_serie) {
+        await client.query(
+          "UPDATE equipos SET estado = 'Activo' WHERE numero_serie = $1",
+          [actualizada.numero_serie]
+        );
+      }
+    } else {
+      const update = await client.query(
+        `UPDATE ric01
+         SET completada = FALSE,
+             fecha_limite_confirmacion = NULL,
+             confirmacion_usuario = 'no',
+             fecha_confirmacion = CURRENT_TIMESTAMP,
+             motivo_rechazo = $2,
+             tipo_finalizacion = NULL
+         WHERE id = $1 RETURNING *`,
+        [id, String(motivo).trim()]
+      );
+      actualizada = update.rows[0];
+    }
+
+    await client.query("COMMIT");
+    if (decision === "si") await calcularYGuardarPromediosGlobal();
+    res.json({ ok: true, tarea: actualizada });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    console.error("Error procesando confirmación de tarea:", error);
+    res.status(500).json({ error: "No se pudo procesar la confirmación" });
+  } finally {
+    client.release();
+  }
+});
+
+// Suscripción push de usuarios solicitantes (separada de la suscripción del personal técnico).
+app.post("/api/usuarios/push-subscription", async (req, res) => {
+  try {
+    const { mail, subscription } = req.body;
+    const email = String(mail || "").trim().toLowerCase();
+    if (!email || !subscription) {
+      return res.status(400).json({ error: "Faltan email o suscripción" });
+    }
+    const result = await pool.query(
+      `UPDATE usuarios SET suscripcion_push = $1
+       WHERE LOWER(TRIM(mail)) = $2
+       RETURNING id`,
+      [JSON.stringify(subscription), email]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: "Usuario no encontrado" });
+    res.json({ ok: true });
+  } catch (error) {
+    console.error("Error guardando push de usuario:", error);
+    res.status(500).json({ error: "No se pudo guardar la suscripción" });
+  }
+});
+
+// Finalización automática al vencer las 48 horas. Se ejecuta cada cinco minutos.
+async function finalizarTareasVencidas() {
+  try {
+    const result = await pool.query(
+      `UPDATE ric01
+       SET fin = TRUE,
+           fecha_fin = CURRENT_TIMESTAMP,
+           fecha_confirmacion = CURRENT_TIMESTAMP,
+           confirmacion_usuario = 'vencida',
+           tipo_finalizacion = 'automatica'
+       WHERE completada = TRUE
+         AND fin = FALSE
+         AND confirmacion_usuario = 'pendiente'
+         AND fecha_limite_confirmacion IS NOT NULL
+         AND fecha_limite_confirmacion <= CURRENT_TIMESTAMP
+       RETURNING id, numero_serie`
+    );
+    for (const tarea of result.rows) {
+      if (tarea.numero_serie) {
+        await pool.query(
+          "UPDATE equipos SET estado = 'Activo' WHERE numero_serie = $1",
+          [tarea.numero_serie]
+        );
+      }
+    }
+    if (result.rowCount) {
+      console.log(`Finalización automática por vencimiento: ${result.rowCount} tareas`);
+      await calcularYGuardarPromediosGlobal();
+    }
+  } catch (error) {
+    console.error("Error en finalización automática de tareas:", error);
+  }
+}
+cron.schedule("*/5 * * * *", finalizarTareasVencidas, {
+  timezone: "America/Argentina/Buenos_Aires"
+});
+finalizarTareasVencidas();
+
 app.put("/tareas/:id", async (req, res) => {
   const { id } = req.params;
   const { fin } = req.body;
 
   try {
-    const fecha_fin = fechaLocalArgentina();
-
-    // Obtener número de serie asociado
     const tareaActual = await pool.query(
-      `SELECT numero_serie
-       FROM ric01
-       WHERE id = $1`,
+      "SELECT id, completada, confirmacion_usuario FROM ric01 WHERE id = $1",
       [id]
     );
+    if (!tareaActual.rows.length) {
+      return res.status(404).json({ error: "Tarea no encontrada" });
+    }
 
-    if (tareaActual.rows.length === 0) {
-      return res.status(404).json({
-        error: "Tarea no encontrada"
+    // Las tareas nuevas solo pueden finalizar por confirmación del solicitante
+    // o por el proceso automático de vencimiento de 48 horas.
+    if (fin === true && tareaActual.rows[0].completada) {
+      return res.status(409).json({
+        error: "Esta tarea espera confirmación del usuario solicitante."
       });
     }
 
-    const numeroSerie =
-      tareaActual.rows[0].numero_serie;
-
-    // Finalizar mantenimiento
     const result = await pool.query(
-      `UPDATE ric01
-       SET fin = $1,
-           fecha_fin = $2
-       WHERE id = $3
-       RETURNING *`,
-      [fin, fecha_fin, id]
+      `UPDATE ric01 SET fin = $1,
+         fecha_fin = CASE WHEN $1 THEN CURRENT_TIMESTAMP ELSE NULL END
+       WHERE id = $2 RETURNING *`,
+      [Boolean(fin), id]
     );
-
-    // Activar equipo automáticamente
-    if (numeroSerie) {
+    if (result.rows[0].numero_serie && fin) {
       await pool.query(
-        `UPDATE equipos
-         SET estado = 'Activo'
-         WHERE numero_serie = $1`,
-        [numeroSerie]
+        "UPDATE equipos SET estado = 'Activo' WHERE numero_serie = $1",
+        [result.rows[0].numero_serie]
       );
     }
-
     await calcularYGuardarPromediosGlobal();
-
-    res.json({
-      message: "✅ Tarea finalizada",
-      tarea: result.rows[0]
-    });
-
+    res.json({ message: fin ? "Tarea finalizada" : "Tarea reabierta", tarea: result.rows[0] });
   } catch (err) {
     console.error(err);
-
-    res.status(500).json({
-      error: "Error al finalizar tarea"
-    });
+    res.status(500).json({ error: "Error al actualizar finalización de tarea" });
   }
 });
 
