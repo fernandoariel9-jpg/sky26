@@ -191,6 +191,20 @@ const autenticarPersonal = async (req, res, next) => {
   }
 };
 
+const autenticarUsuario = async (req, res, next) => {
+  const authHeader = req.headers.authorization || "";
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+  if (!token) return res.status(401).json({ error: "Sesión de usuario requerida" });
+  try {
+    const claims = jwt.verify(token, process.env.USER_JWT_SECRET || process.env.PERSONAL_JWT_SECRET);
+    if (claims.scope !== "sky26-usuario" || !claims.usuario_id) return res.status(401).json({ error: "Token de usuario inválido" });
+    const result = await pool.query("SELECT id, nombre, mail, servicio, subservicio, area, tipo FROM usuarios WHERE id = $1", [claims.usuario_id]);
+    if (!result.rows.length) return res.status(401).json({ error: "Usuario no encontrado" });
+    req.usuario = result.rows[0];
+    next();
+  } catch { return res.status(401).json({ error: "Sesión de usuario inválida o vencida" }); }
+};
+
 const identificarPersonalOpcional = async (req, res, next) => {
   const authHeader = req.headers["authorization"];
 
@@ -2981,21 +2995,7 @@ app.put("/tareas/:id/solucion", async (req, res) => {
 // CONFIRMACIÓN DE FINALIZACIÓN DE TAREAS POR EL USUARIO
 // ============================================================
 
-async function asegurarColumnasConfirmacionTareas() {
-  await pool.query(`
-    ALTER TABLE ric01
-      ADD COLUMN IF NOT EXISTS completada BOOLEAN NOT NULL DEFAULT FALSE,
-      ADD COLUMN IF NOT EXISTS fecha_completada TIMESTAMP WITHOUT TIME ZONE,
-      ADD COLUMN IF NOT EXISTS fecha_limite_confirmacion TIMESTAMP WITHOUT TIME ZONE,
-      ADD COLUMN IF NOT EXISTS confirmacion_usuario VARCHAR(20),
-      ADD COLUMN IF NOT EXISTS fecha_confirmacion TIMESTAMP WITHOUT TIME ZONE,
-      ADD COLUMN IF NOT EXISTS motivo_rechazo TEXT,
-      ADD COLUMN IF NOT EXISTS tipo_finalizacion VARCHAR(30);
-    ALTER TABLE usuarios
-      ADD COLUMN IF NOT EXISTS suscripcion_push TEXT;
-  `);
-}
-await asegurarColumnasConfirmacionTareas();
+// Las columnas se crean mediante la migración SQL versionada; no ejecutar DDL al iniciar.
 
 async function notificarUsuarioSolicitante(tarea) {
   try {
@@ -3044,7 +3044,7 @@ async function notificarUsuarioSolicitante(tarea) {
 }
 
 // El personal marca que terminó el trabajo. La tarea todavía no se finaliza.
-app.put("/tareas/:id/completada", async (req, res) => {
+app.put("/tareas/:id/completada", autenticarPersonal, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) {
     return res.status(400).json({ error: "ID de tarea inválido" });
@@ -3084,18 +3084,14 @@ app.put("/tareas/:id/completada", async (req, res) => {
 });
 
 // El usuario confirma o rechaza. El rechazo exige un motivo.
-app.post("/tareas/:id/confirmacion", async (req, res) => {
+app.post("/tareas/:id/confirmacion", autenticarUsuario, async (req, res) => {
   const id = Number(req.params.id);
-  const { respuesta, motivo, usuario_mail, usuario_nombre } = req.body;
+  const { respuesta, motivo } = req.body;
   const decision = String(respuesta || "").trim().toLowerCase();
-  const mail = String(usuario_mail || "").trim().toLowerCase();
-  const nombre = String(usuario_nombre || "").trim().toLowerCase();
+  const mail = String(req.usuario.mail || "").trim().toLowerCase();
 
   if (!Number.isInteger(id) || id <= 0 || !["si", "no"].includes(decision)) {
     return res.status(400).json({ error: "Datos de confirmación inválidos" });
-  }
-  if (!mail && !nombre) {
-    return res.status(400).json({ error: "No se pudo identificar al usuario" });
   }
   if (decision === "no" && !String(motivo || "").trim()) {
     return res.status(400).json({ error: "Debe indicar el motivo del rechazo" });
@@ -3114,11 +3110,8 @@ app.post("/tareas/:id/confirmacion", async (req, res) => {
       return res.status(404).json({ error: "Tarea no encontrada" });
     }
 
-    const identidadesTarea = [
-      String(tarea.usuario || "").trim().toLowerCase(),
-      String(tarea.solicitado_por || "").trim().toLowerCase()
-    ].filter(Boolean);
-    if (![mail, nombre].filter(Boolean).some((v) => identidadesTarea.includes(v))) {
+    const mailSolicitante = String(tarea.solicitado_por || "").trim().toLowerCase();
+    if (!mailSolicitante || mailSolicitante !== mail) {
       await client.query("ROLLBACK");
       return res.status(403).json({ error: "La tarea no pertenece al usuario identificado" });
     }
@@ -3180,18 +3173,18 @@ app.post("/tareas/:id/confirmacion", async (req, res) => {
 });
 
 // Suscripción push de usuarios solicitantes (separada de la suscripción del personal técnico).
-app.post("/api/usuarios/push-subscription", async (req, res) => {
+app.post("/api/usuarios/push-subscription", autenticarUsuario, async (req, res) => {
   try {
-    const { mail, subscription } = req.body;
-    const email = String(mail || "").trim().toLowerCase();
+    const { subscription } = req.body;
+    const email = String(req.usuario.mail || "").trim().toLowerCase();
     if (!email || !subscription) {
       return res.status(400).json({ error: "Faltan email o suscripción" });
     }
     const result = await pool.query(
       `UPDATE usuarios SET suscripcion_push = $1
-       WHERE LOWER(TRIM(mail)) = $2
+       WHERE id = $2
        RETURNING id`,
-      [JSON.stringify(subscription), email]
+      [JSON.stringify(subscription), req.usuario.id]
     );
     if (!result.rowCount) return res.status(404).json({ error: "Usuario no encontrado" });
     res.json({ ok: true });
@@ -3254,9 +3247,9 @@ app.put("/tareas/:id", async (req, res) => {
 
     // Las tareas nuevas solo pueden finalizar por confirmación del solicitante
     // o por el proceso automático de vencimiento de 48 horas.
-    if (fin === true && tareaActual.rows[0].completada) {
+    if (fin === true) {
       return res.status(409).json({
-        error: "Esta tarea espera confirmación del usuario solicitante."
+        error: "La finalización debe realizarse mediante confirmación del usuario o vencimiento automático."
       });
     }
 
@@ -3470,13 +3463,18 @@ app.post("/usuarios/login", async (req, res) => {
       return res.status(401).json({ error: "Usuario no encontrado" });
 
     const user = result.rows[0];
-    const esValido = 
-      user.password === password || await bcrypt.compare(password, user.password);
+    const esValido = user.password?.startsWith("$2")
+      ? await bcrypt.compare(password || "", user.password)
+      : user.password === password;
+    if (!esValido) return res.status(401).json({ error: "Contraseña incorrecta" });
 
-    if (!esValido)
-      return res.status(401).json({ error: "Contraseña incorrecta" });
-
-    res.json(user);
+    const token = jwt.sign(
+      { usuario_id: user.id, scope: "sky26-usuario" },
+      process.env.USER_JWT_SECRET || process.env.PERSONAL_JWT_SECRET,
+      { expiresIn: "12h" }
+    );
+    const { password: _password, suscripcion_push: _suscripcion, ...datosUsuario } = user;
+    res.json({ ...datosUsuario, token });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Error al loguear usuario" });
