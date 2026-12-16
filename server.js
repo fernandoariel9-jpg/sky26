@@ -3028,7 +3028,12 @@ async function notificarUsuarioSolicitante(tarea) {
         body: `${tarea.tarea || tarea.descripcion || "El personal técnico informó que el trabajo está terminado"}. ¿Desea finalizar la tarea? Abra IC-SkyApp para responder SÍ o NO.`,
         icon: "/icon-192x192.png",
         badge: "/icon-192x192.png",
-        url: "/"
+        url: `/?confirmarTarea=${tarea.id}`,
+        id: tarea.id,
+        actions: [
+          { action: "si", title: "Sí, finalizar" },
+          { action: "no", title: "No, rechazar" }
+        ]
       })
     );
     return true;
