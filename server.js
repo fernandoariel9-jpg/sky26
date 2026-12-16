@@ -2999,22 +2999,15 @@ app.put("/tareas/:id/solucion", async (req, res) => {
 
 async function notificarUsuarioSolicitante(tarea) {
   try {
-    const identificadores = [
-      String(tarea.solicitado_por || "").trim().toLowerCase(),
-      String(tarea.usuario || "").trim().toLowerCase()
-    ].filter(Boolean);
-    if (!identificadores.length) return false;
+    const mailSolicitante = String(tarea.solicitado_por || "").trim().toLowerCase();
+    if (!mailSolicitante) return false;
 
     const usuarioResult = await pool.query(
       `SELECT id, nombre, mail, suscripcion_push
        FROM usuarios
-       WHERE LOWER(TRIM(COALESCE(mail, ''))) = ANY($1::text[])
-          OR LOWER(TRIM(COALESCE(nombre, ''))) = ANY($1::text[])
-       ORDER BY CASE
-         WHEN LOWER(TRIM(COALESCE(mail, ''))) = ANY($1::text[]) THEN 0
-         ELSE 1 END
+       WHERE LOWER(TRIM(COALESCE(mail, ''))) = $1
        LIMIT 1`,
-      [identificadores]
+      [mailSolicitante]
     );
     const usuario = usuarioResult.rows[0];
     if (!usuario?.suscripcion_push) return false;
@@ -3051,6 +3044,25 @@ app.put("/tareas/:id/completada", autenticarPersonal, async (req, res) => {
   }
 
   try {
+    const actual = await pool.query(
+      "SELECT id, area, reasignado_a, solucion, fin, completada, confirmacion_usuario FROM ric01 WHERE id = $1",
+      [id]
+    );
+    if (!actual.rows.length || actual.rows[0].fin) {
+      return res.status(404).json({ error: "Tarea inexistente o ya finalizada" });
+    }
+    const tareaActual = actual.rows[0];
+    const areaTarea = String(tareaActual.reasignado_a || tareaActual.area || "").trim().toLowerCase();
+    const areaTecnico = String(req.personal.area || "").trim().toLowerCase();
+    if (req.personal.rol !== "superusuario" && areaTarea !== areaTecnico) {
+      return res.status(403).json({ error: "No tiene permiso para completar tareas de otra área" });
+    }
+    if (!String(tareaActual.solucion || "").trim()) {
+      return res.status(409).json({ error: "Debe registrar la solución técnica antes de completar la tarea" });
+    }
+    if (tareaActual.completada && tareaActual.confirmacion_usuario === "pendiente") {
+      return res.status(409).json({ error: "La tarea ya está esperando confirmación del usuario" });
+    }
     const result = await pool.query(
       `UPDATE ric01
        SET completada = TRUE,
