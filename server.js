@@ -3467,6 +3467,9 @@ app.post("/usuarios", async (req, res) => {
   }
 });
 
+app.get("/usuarios/me", autenticarUsuario, (req, res) => {
+  res.json(req.usuario);
+});
 app.post("/usuarios/login", async (req, res) => {
   const { mail, password } = req.body;
   try {
