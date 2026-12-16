@@ -1,6 +1,7 @@
 import express from "express";
 import pool from "../db.js";
 import webpush from "web-push";
+import jwt from "jsonwebtoken";
 
 import {
   guardarRIC29,
@@ -18,6 +19,20 @@ import {
 import sky26AgentRoutes from "./sky26AgentRoutes.js";
 
 const router = express.Router();
+
+const autenticarUsuario = async (req, res, next) => {
+  const authHeader = req.headers.authorization || "";
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+  if (!token) return res.status(401).json({ error: "Sesión de usuario requerida" });
+  try {
+    const claims = jwt.verify(token, process.env.USER_JWT_SECRET || process.env.PERSONAL_JWT_SECRET);
+    if (claims.scope !== "sky26-usuario" || !claims.usuario_id) return res.status(401).json({ error: "Token de usuario inválido" });
+    const result = await pool.query("SELECT id, nombre, mail, tipo, servicio, area, subservicio FROM usuarios WHERE id = $1", [claims.usuario_id]);
+    if (!result.rows.length) return res.status(401).json({ error: "Usuario no encontrado" });
+    req.usuario = result.rows[0];
+    next();
+  } catch { return res.status(401).json({ error: "Sesión de usuario inválida o vencida" }); }
+};
 
 function fechaLocalArgentina() {
   const ahora = new Date();
@@ -78,27 +93,11 @@ async function enviarNotificacionTarea(area, tarea) {
 // Históricas:
 //   pueden tener solo el nombre en ric01.usuario.
 //   Se mantienen visibles por compatibilidad.
-router.get("/tareas-usuario", async (req, res) => {
+router.get("/tareas-usuario", autenticarUsuario, async (req, res) => {
   try {
-    const mail = String(req.query.mail || "").trim();
+    const usuarioActual = req.usuario;
+    const mail = String(usuarioActual.mail || "").trim();
 
-    if (!mail) {
-      return res.status(400).json({ error: "Mail de usuario requerido" });
-    }
-
-    const userResult = await pool.query(
-      `SELECT nombre, mail, tipo, servicio
-       FROM usuarios
-       WHERE TRIM(LOWER(mail)) = TRIM(LOWER($1))
-       LIMIT 1`,
-      [mail]
-    );
-
-    if (!userResult.rows.length) {
-      return res.status(404).json({ error: "Usuario no encontrado" });
-    }
-
-    const usuarioActual = userResult.rows[0];
     const nombre = String(usuarioActual.nombre || "").trim();
     const mailNormalizado = String(usuarioActual.mail || mail).trim();
     const esSupervisor = String(usuarioActual.tipo || "").trim().toLowerCase() === "supervisor";
@@ -196,7 +195,7 @@ router.get("/tareas-usuario", async (req, res) => {
   }
 });
 
-router.post("/tareas-usuario", async (req, res) => {
+router.post("/tareas-usuario", autenticarUsuario, async (req, res) => {
   try {
     let {
       usuario,
@@ -215,25 +214,13 @@ router.post("/tareas-usuario", async (req, res) => {
       return res.status(400).json({ error: "Ingrese una descripción de tarea" });
     }
 
-    const mail = String(usuario_mail || solicitado_por || "").trim().toLowerCase();
+    const mail = String(req.usuario.mail || "").trim().toLowerCase();
 
     if (!mail) {
       return res.status(400).json({ error: "No se recibió el mail del usuario" });
     }
 
-    const userResult = await pool.query(
-      `SELECT nombre, mail, area, servicio, subservicio
-       FROM usuarios
-       WHERE TRIM(LOWER(mail)) = TRIM(LOWER($1))
-       LIMIT 1`,
-      [mail]
-    );
-
-    if (!userResult.rows.length) {
-      return res.status(404).json({ error: "Usuario no encontrado" });
-    }
-
-    const usuarioDB = userResult.rows[0];
+    const usuarioDB = req.usuario;
     const nombre = String(usuario_nombre || usuarioDB.nombre || usuario || "").trim();
     const mailDB = String(usuarioDB.mail || mail).trim().toLowerCase();
 
