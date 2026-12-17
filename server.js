@@ -2571,53 +2571,10 @@ app.put("/ric01/asignar-equipo/:id", async (req, res) => {
   }
 });
 
-app.put("/tareas/finalizar/:id", async (req, res) => {
-  const { id } = req.params;
-  const { estado } = req.body;
-
-  try {
-
-    const tarea = await pool.query(
-      `SELECT numero_serie
-       FROM ric01
-       WHERE id = $1`,
-      [id]
-    );
-
-    if (tarea.rows.length === 0) {
-      return res.status(404).json({
-        error: "Tarea no encontrada"
-      });
-    }
-
-    await pool.query(
-      `UPDATE ric01
-       SET fin = true,
-           fecha_fin = NOW() AT TIME ZONE 'America/Argentina/Buenos_Aires'
-       WHERE id = $1`,
-      [id]
-    );
-
-    const numeroSerie =
-      tarea.rows[0].numero_serie;
-
-    if (numeroSerie && estado) {
-      await pool.query(
-        `UPDATE equipos
-         SET estado = $1
-         WHERE numero_serie = $2`,
-        [estado, numeroSerie]
-      );
-    }
-
-    res.json({ ok: true });
-
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({
-      error: "Error al finalizar tarea"
-    });
-  }
+app.put("/tareas/finalizar/:id", autenticarPersonal, async (req, res) => {
+  return res.status(409).json({
+    error: "La finalización directa fue deshabilitada. Use la confirmación del usuario solicitante o el vencimiento automático de 48 horas."
+  });
 });
 app.get("/api/mantenimientos", async (req, res) => {
   const { tipo, equipo_id } = req.query;
@@ -2971,14 +2928,24 @@ async function calcularYGuardarPromediosGlobal() {   // ← renombrada
 
 // ---------- ACTUALIZACIONES DE TAREAS ----------
 
-app.put("/tareas/:id/solucion", async (req, res) => {
+app.put("/tareas/:id/solucion", autenticarPersonal, async (req, res) => {
   const { id } = req.params;
   const { solucion, asignado } = req.body;
   try {
+    const tareaResult = await pool.query(
+      "SELECT id, area, reasignado_a FROM ric01 WHERE id = $1",
+      [id]
+    );
+    if (!tareaResult.rows.length) return res.status(404).json({ error: "Tarea no encontrada" });
+    const areaTarea = String(tareaResult.rows[0].reasignado_a || tareaResult.rows[0].area || "").trim().toLowerCase();
+    const areaPersonal = String(req.personal.area || "").trim().toLowerCase();
+    if (req.personal.rol !== "superusuario" && areaTarea !== areaPersonal) {
+      return res.status(403).json({ error: "No tiene permiso para modificar tareas de otra área" });
+    }
     const fecha_comp = fechaLocalArgentina();
     await pool.query(
       `UPDATE ric01 SET solucion=$1, asignado=$2, fecha_comp=$3 WHERE id=$4`,
-      [solucion, asignado, fecha_comp, id]
+      [solucion, req.personal.nombre, fecha_comp, id]
     );
 
     await calcularYGuardarPromedios(); // 🔁 recalcula después de completar tarea
