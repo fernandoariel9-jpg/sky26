@@ -3006,13 +3006,15 @@ async function notificarUsuarioSolicitante(tarea) {
 // El personal marca que terminó el trabajo. La tarea todavía no se finaliza.
 app.put("/tareas/:id/completada", autenticarPersonal, async (req, res) => {
   const id = Number(req.params.id);
+  const estadoFinal = String(req.body.estado_final || "").trim();
+  if (!estadoFinal) return res.status(400).json({ error: "Seleccione el estado final del equipo" });
   if (!Number.isInteger(id) || id <= 0) {
     return res.status(400).json({ error: "ID de tarea inválido" });
   }
 
   try {
     const actual = await pool.query(
-      "SELECT id, area, reasignado_a, solucion, fin, completada, confirmacion_usuario FROM ric01 WHERE id = $1",
+      "SELECT id, area, reasignado_a, solucion, fin, completada, confirmacion_usuario, numero_serie FROM ric01 WHERE id = $1",
       [id]
     );
     if (!actual.rows.length || actual.rows[0].fin) {
@@ -3030,6 +3032,8 @@ app.put("/tareas/:id/completada", autenticarPersonal, async (req, res) => {
     if (tareaActual.completada && tareaActual.confirmacion_usuario === "pendiente") {
       return res.status(409).json({ error: "La tarea ya está esperando confirmación del usuario" });
     }
+    const estadoValido = await pool.query("SELECT estado FROM estados WHERE estado = $1 LIMIT 1", [estadoFinal]);
+    if (!estadoValido.rowCount) return res.status(400).json({ error: "El estado seleccionado no existe en el catálogo" });
     const result = await pool.query(
       `UPDATE ric01
        SET completada = TRUE,
@@ -3038,10 +3042,11 @@ app.put("/tareas/:id/completada", autenticarPersonal, async (req, res) => {
            confirmacion_usuario = 'pendiente',
            fecha_confirmacion = NULL,
            motivo_rechazo = NULL,
-           tipo_finalizacion = NULL
+           tipo_finalizacion = NULL,
+           estado_final_solicitado = $2
        WHERE id = $1 AND fin = FALSE
        RETURNING *`,
-      [id]
+      [id, estadoFinal]
     );
     if (!result.rows.length) {
       return res.status(404).json({ error: "Tarea inexistente o ya finalizada" });
@@ -3118,10 +3123,10 @@ app.post("/tareas/:id/confirmacion", autenticarUsuario, async (req, res) => {
         [id]
       );
       actualizada = update.rows[0];
-      if (actualizada.numero_serie) {
+      if (actualizada.numero_serie && actualizada.estado_final_solicitado) {
         await client.query(
-          "UPDATE equipos SET estado = 'Activo' WHERE numero_serie = $1",
-          [actualizada.numero_serie]
+          "UPDATE equipos SET estado = $1 WHERE numero_serie = $2",
+          [actualizada.estado_final_solicitado, actualizada.numero_serie]
         );
       }
     } else {
@@ -3132,7 +3137,8 @@ app.post("/tareas/:id/confirmacion", autenticarUsuario, async (req, res) => {
              confirmacion_usuario = 'no',
              fecha_confirmacion = CURRENT_TIMESTAMP,
              motivo_rechazo = $2,
-             tipo_finalizacion = NULL
+             tipo_finalizacion = NULL,
+             estado_final_solicitado = NULL
          WHERE id = $1 RETURNING *`,
         [id, String(motivo).trim()]
       );
@@ -3188,13 +3194,13 @@ async function finalizarTareasVencidas() {
          AND confirmacion_usuario = 'pendiente'
          AND fecha_limite_confirmacion IS NOT NULL
          AND fecha_limite_confirmacion <= CURRENT_TIMESTAMP
-       RETURNING id, numero_serie`
+       RETURNING id, numero_serie, estado_final_solicitado`
     );
     for (const tarea of result.rows) {
-      if (tarea.numero_serie) {
+      if (tarea.numero_serie && tarea.estado_final_solicitado) {
         await pool.query(
-          "UPDATE equipos SET estado = 'Activo' WHERE numero_serie = $1",
-          [tarea.numero_serie]
+          "UPDATE equipos SET estado = $1 WHERE numero_serie = $2",
+          [tarea.estado_final_solicitado, tarea.numero_serie]
         );
       }
     }
