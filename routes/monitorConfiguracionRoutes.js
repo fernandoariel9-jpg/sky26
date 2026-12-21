@@ -2,8 +2,21 @@ import express from "express";
 import crypto from "node:crypto";
 import jwt from "jsonwebtoken";
 import pool from "../db.js";
+import { listarExistencias } from "../controllers/stockController.js";
 
 const router = express.Router();
+
+function verificarSesionSupervision(req, res, next) {
+  try {
+    const token = (req.get("authorization") || "").replace(/^Bearer\\s+/i, "");
+    const claims = jwt.verify(token, process.env.PERSONAL_JWT_SECRET);
+    if (claims.scope !== "sky26-supervision") throw new Error("scope");
+    return next();
+  } catch {
+    return res.status(401).json({ error: "Sesión de supervisión inválida o vencida. Ingresá nuevamente." });
+  }
+}
+
 const defaults = {
   estado_equipos: true,
   tareas_mantenimiento: true,
@@ -38,6 +51,7 @@ router.post("/login", (req, res) => {
   res.set("Cache-Control", "no-store");
   res.json({ token: jwt.sign({ scope: "sky26-supervision" }, process.env.PERSONAL_JWT_SECRET, { expiresIn: "8h" }) });
 });
+router.get("/stock-existencias", verificarSesionSupervision, listarExistencias);
 router.get("/sesion", (req, res) => {
   try {
     const token = (req.get("authorization") || "").replace(/^Bearer\s+/i, "");
