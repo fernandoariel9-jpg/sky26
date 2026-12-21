@@ -8,7 +8,7 @@ const router = express.Router();
 
 function verificarSesionSupervision(req, res, next) {
   try {
-    const token = (req.get("authorization") || "").replace(/^Bearer\\s+/i, "");
+    const token = (req.get("authorization") || "").replace(/^Bearer\s+/i, "");
     const claims = jwt.verify(token, process.env.PERSONAL_JWT_SECRET);
     if (claims.scope !== "sky26-supervision") throw new Error("scope");
     return next();
