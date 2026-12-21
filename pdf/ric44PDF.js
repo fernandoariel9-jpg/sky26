@@ -18,6 +18,7 @@ export async function generarRIC44PDF(id) {
     : "";
   const variables = {
     FECHA: fecha(d.fecha_registro),
+    ID_RIC44: esc(d.id || id),
     DESCRIPCION: esc(d.descripcion || d.descripcion_equipo),
     SERIE: esc(d.numero_serie || d.numero_serie_equipo),
     MARCA_MODELO: esc(d.marca_modelo || d.marca_modelo_equipo),
