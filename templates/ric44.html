@@ -3,25 +3,25 @@
 <head><meta charset="UTF-8"><style>
 @page{size:A4;margin:5mm}
 *{box-sizing:border-box}
-body{font-family:Arial,sans-serif;color:#222;font-size:8.5px;line-height:1.1;margin:0;min-height:287mm;display:flex;flex-direction:column}
+body{font-family:Arial,sans-serif;color:#222;font-size:9.5px;line-height:1.15;margin:0;min-height:287mm;display:flex;flex-direction:column}
 .header{border:1.5px solid #333;padding:5px 9px;text-align:center;margin-bottom:4px;position:relative}
-.header h1{font-size:10.5px;margin:0 0 2px}
-.header h2{font-size:11.5px;margin:0}
-.codigo{font-size:15px;font-weight:bold;margin-top:3px}
-.header>div:last-child{font-size:8.5px;margin-top:2px}
-.id-encabezado{position:absolute;right:7px;top:7px;font-size:9.5px;font-weight:bold;border:1px solid #333;padding:3px 5px;background:#f3f4f6}
+.header h1{font-size:11.5px;margin:0 0 2px}
+.header h2{font-size:12.5px;margin:0}
+.codigo{font-size:17px;font-weight:bold;margin-top:3px}
+.header>div:last-child{font-size:9.5px;margin-top:2px}
+.id-encabezado{position:absolute;right:7px;top:7px;font-size:15px;font-weight:800;border:2px solid #222;padding:5px 8px;background:#e5e7eb;color:#111}
 .seccion{border:1px solid #999;margin:3px 0;page-break-inside:avoid;break-inside:avoid}
-.titulo{background:#e5e7eb;padding:3px 5px;font-weight:bold;border-bottom:1px solid #999;font-size:9.5px}
+.titulo{background:#e5e7eb;padding:4px 6px;font-weight:bold;border-bottom:1px solid #999;font-size:10.5px}
 table{width:100%;border-collapse:collapse;table-layout:fixed}
-td{padding:2.5px 4px;border:1px solid #ccc;vertical-align:top;overflow-wrap:anywhere}
-.etiqueta{font-weight:bold;background:#f7f7f7;width:22%;font-size:8.5px}
-.texto{padding:5px 6px;white-space:pre-wrap;min-height:0;overflow-wrap:anywhere}
+td{padding:3px 4px;border:1px solid #ccc;vertical-align:top;overflow-wrap:anywhere;font-size:9.2px}
+.etiqueta{font-weight:bold;background:#f7f7f7;width:22%;font-size:9px}
+.texto{padding:5px 6px;white-space:pre-wrap;min-height:0;overflow-wrap:anywhere;font-size:9.5px}
 .imagen{text-align:center;padding:4px}
 .imagen img{max-width:100%;max-height:75px;object-fit:contain}
-.firmas{display:flex;gap:30px;margin-top:8px;page-break-inside:avoid;break-inside:avoid}
-.firma{flex:1;position:relative;text-align:center;font-size:8.5px;min-height:124px}
+.firmas{display:flex;gap:14px;margin-top:12px;page-break-inside:avoid;break-inside:avoid}
+.firma{flex:1;min-width:0;position:relative;text-align:center;font-size:9px;min-height:132px}
 .firma::before{content:"";position:absolute;top:100px;left:0;right:0;border-top:1px solid #333}
-.firma-datos{position:absolute;top:105px;left:0;right:0;line-height:1.2}
+.firma-datos{position:absolute;top:105px;left:0;right:0;line-height:1.2;font-size:9px}
 .talon{margin-top:5px;border:1px dashed #555;padding:4px 6px;page-break-inside:avoid;break-inside:avoid;font-size:7.3px}
 .talon-corte{font-size:6px;letter-spacing:1px;text-align:right;color:#555;margin-bottom:2px}
 .talon-titulo{font-size:8.5px;font-weight:bold;margin-bottom:3px;text-align:center}
@@ -41,9 +41,10 @@ td{padding:2.5px 4px;border:1px solid #ccc;vertical-align:top;overflow-wrap:anyw
 .foto-equipo .titulo{display:none}
 .seccion{margin:2px 0}
 .texto{padding:3px 5px}
-/* Más superficie libre para completar ambas firmas. */
-.firmas{margin-top:12px;gap:30px}
-.firma{min-height:46px;padding-top:27px}
+.firmas{margin-top:12px;gap:14px}
+.firma{min-height:132px;padding-top:0}
+.firma::before{top:100px}
+.firma-datos{top:105px}
 .talon{margin-top:auto;padding:3px 5px;flex-shrink:0}
 @media print{body{zoom:.94}}
 </style></head><body>
@@ -65,7 +66,7 @@ td{padding:2.5px 4px;border:1px solid #ccc;vertical-align:top;overflow-wrap:anyw
 <tr><td class="etiqueta">Mantenimientos correctivos</td><td>{{CORRECTIVOS}}</td><td class="etiqueta">Mantenimientos preventivos</td><td>{{PREVENTIVOS}}</td></tr>
 <tr><td class="etiqueta">Días fuera de servicio</td><td>{{DIAS_FUERA}}</td><td class="etiqueta">Equipos similares</td><td>{{SIMILARES}}</td></tr></table></div>
 <div class="seccion"><div class="titulo">5. OBSERVACIONES</div><div class="texto">{{OBSERVACIONES}}</div></div>
-<div class="firmas"><div class="firma"><div class="firma-datos">{{TECNICO}}<br>Técnico responsable</div></div><div class="firma"><div class="firma-datos">Firma y aclaración<br>Responsable del servicio</div></div></div>
+<div class="firmas"><div class="firma"><div class="firma-datos">{{TECNICO}}<br>Personal responsable</div></div><div class="firma"><div class="firma-datos">Bioing. LUIS PULENTA<br>Jefe de Servicio de Ingeniería Clínica</div></div><div class="firma"><div class="firma-datos">Firma y aclaración<br>Responsable del servicio</div></div></div>
 <div class="talon">
   <div class="talon-corte">✂ RECORTAR POR ESTA LÍNEA</div>
   <div class="talon-titulo">TALÓN DE IDENTIFICACIÓN · RIC44 N.º {{ID_RIC44}}</div>
