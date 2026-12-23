@@ -3,7 +3,7 @@
 <head><meta charset="UTF-8"><style>
 @page{size:A4;margin:5mm}
 *{box-sizing:border-box}
-body{font-family:Arial,sans-serif;color:#222;font-size:8px;line-height:1.08;margin:0}
+body{font-family:Arial,sans-serif;color:#222;font-size:8px;line-height:1.08;margin:0;min-height:287mm;display:flex;flex-direction:column}
 .header{border:1.5px solid #333;padding:5px 9px;text-align:center;margin-bottom:4px;position:relative}
 .header h1{font-size:10px;margin:0 0 2px}
 .header h2{font-size:11px;margin:0}
@@ -40,7 +40,7 @@ td{padding:2.5px 4px;border:1px solid #ccc;vertical-align:top;overflow-wrap:anyw
 .foto-equipo .titulo{display:none}
 .seccion{margin:2px 0}
 .texto{padding:3px 5px}
-.talon{margin-top:4px;padding:3px 5px}
+.talon{margin-top:auto;padding:3px 5px;flex-shrink:0}
 @media print{body{zoom:.94}}
 </style></head><body>
 <div class="header"><div class="id-encabezado">RIC44 N.º {{ID_RIC44}}</div><h1>SISTEMA DE GESTIÓN DE LA CALIDAD</h1><h2>REGISTRO DE OBSOLESCENCIA DE EQUIPAMIENTO</h2><div class="codigo">RIC44</div><div>Fecha de registro: {{FECHA}}</div></div>
@@ -61,7 +61,6 @@ td{padding:2.5px 4px;border:1px solid #ccc;vertical-align:top;overflow-wrap:anyw
 <tr><td class="etiqueta">Mantenimientos correctivos</td><td>{{CORRECTIVOS}}</td><td class="etiqueta">Mantenimientos preventivos</td><td>{{PREVENTIVOS}}</td></tr>
 <tr><td class="etiqueta">Días fuera de servicio</td><td>{{DIAS_FUERA}}</td><td class="etiqueta">Equipos similares</td><td>{{SIMILARES}}</td></tr></table></div>
 <div class="seccion"><div class="titulo">5. OBSERVACIONES</div><div class="texto">{{OBSERVACIONES}}</div></div>
-{{IMAGEN}}
 <div class="firmas"><div class="firma">{{TECNICO}}<br>Técnico responsable</div><div class="firma">Firma y aclaración<br>Responsable del servicio</div></div>
 <div class="talon">
   <div class="talon-corte">✂ RECORTAR POR ESTA LÍNEA</div>
