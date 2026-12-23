@@ -12,10 +12,10 @@ const nombreSeguro = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u
 export async function generarRIC44PDF(id) {
   const d = await obtenerRIC44(id);
   const imagen = d.imagen
-    ? '<div class="seccion"><div class="titulo">IMAGEN DEL EQUIPO</div><div class="imagen"><img src="' +
+    ? '<div class="imagen"><img src="' +
       (String(d.imagen).startsWith("data:") ? esc(d.imagen) : "data:image/jpeg;base64," + esc(d.imagen)) +
-      '"></div></div>'
-    : "";
+      '" alt="Fotografía del equipo"></div>'
+    : '<div class="sin-imagen">Sin fotografía</div>';
   const variables = {
     FECHA: fecha(d.fecha_registro),
     ID_RIC44: esc(d.id || id),
