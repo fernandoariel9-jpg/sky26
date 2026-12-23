@@ -1,39 +1,60 @@
 <!DOCTYPE html>
 <html lang="es">
 <head><meta charset="UTF-8"><style>
-@page{size:A4;margin:7mm}
+@page{size:A4;margin:5mm}
 *{box-sizing:border-box}
-body{font-family:Arial,sans-serif;color:#222;font-size:9px;line-height:1.15;margin:0}
-.header{border:1.5px solid #333;padding:7px 10px;text-align:center;margin-bottom:6px;position:relative}
-.header h1{font-size:13px;margin:0 0 3px}
+body{font-family:Arial,sans-serif;color:#222;font-size:8px;line-height:1.08;margin:0}
+.header{border:1.5px solid #333;padding:5px 9px;text-align:center;margin-bottom:4px;position:relative}
+.header h1{font-size:10px;margin:0 0 2px}
 .header h2{font-size:11px;margin:0}
 .codigo{font-size:15px;font-weight:bold;margin-top:3px}
 .header>div:last-child{font-size:8px;margin-top:2px}
 .id-encabezado{position:absolute;right:7px;top:7px;font-size:9px;font-weight:bold;border:1px solid #333;padding:3px 5px;background:#f3f4f6}
-.seccion{border:1px solid #999;margin:5px 0;page-break-inside:avoid;break-inside:avoid}
-.titulo{background:#e5e7eb;padding:4px 6px;font-weight:bold;border-bottom:1px solid #999;font-size:9px}
+.seccion{border:1px solid #999;margin:3px 0;page-break-inside:avoid;break-inside:avoid}
+.titulo{background:#e5e7eb;padding:3px 5px;font-weight:bold;border-bottom:1px solid #999;font-size:9px}
 table{width:100%;border-collapse:collapse;table-layout:fixed}
-td{padding:4px 5px;border:1px solid #ccc;vertical-align:top;overflow-wrap:anywhere}
+td{padding:2.5px 4px;border:1px solid #ccc;vertical-align:top;overflow-wrap:anywhere}
 .etiqueta{font-weight:bold;background:#f7f7f7;width:22%;font-size:8px}
 .texto{padding:5px 6px;white-space:pre-wrap;min-height:0;overflow-wrap:anywhere}
 .imagen{text-align:center;padding:4px}
 .imagen img{max-width:100%;max-height:75px;object-fit:contain}
-.firmas{display:flex;gap:30px;margin-top:18px;page-break-inside:avoid;break-inside:avoid}
+.firmas{display:flex;gap:30px;margin-top:10px;page-break-inside:avoid;break-inside:avoid}
 .firma{flex:1;text-align:center;border-top:1px solid #333;padding-top:4px;font-size:8px;min-height:22px}
-.talon{margin-top:8px;border:1px dashed #555;padding:4px 6px;page-break-inside:avoid;break-inside:avoid;font-size:7px}
+.talon{margin-top:5px;border:1px dashed #555;padding:4px 6px;page-break-inside:avoid;break-inside:avoid;font-size:7px}
 .talon-corte{font-size:6px;letter-spacing:1px;text-align:right;color:#555;margin-bottom:2px}
 .talon-titulo{font-size:8px;font-weight:bold;margin-bottom:3px;text-align:center}
 .talon td{padding:2px 3px;line-height:1.1}
 .talon .etiqueta{font-size:6px}
 .talon .valor{font-size:7px;font-weight:bold}
-.footer{margin-top:7px;border-top:1px solid #aaa;padding-top:3px;color:#666;font-size:7px}
+.footer{margin-top:4px;border-top:1px solid #aaa;padding-top:3px;color:#666;font-size:7px}
+
+.equipo-layout{width:100%;border:0}
+.equipo-layout>tbody>tr>td{border:0;padding:2px;vertical-align:middle}
+.datos-equipo{width:72%}
+.datos-equipo table td{padding:2px 4px}
+.datos-equipo .etiqueta{width:30%}
+.foto-equipo{width:28%;text-align:center;border-left:1px solid #ccc!important}
+.foto-equipo .imagen{padding:2px}
+.foto-equipo .imagen img{max-width:100%;max-height:105px;object-fit:contain}
+.foto-equipo .seccion{border:0;margin:0}
+.foto-equipo .titulo{display:none}
+.seccion{margin:2px 0}
+.texto{padding:3px 5px}
+.talon{margin-top:4px;padding:3px 5px}
+@media print{body{zoom:.94}}
 </style></head><body>
 <div class="header"><div class="id-encabezado">RIC44 N.º {{ID_RIC44}}</div><h1>SISTEMA DE GESTIÓN DE LA CALIDAD</h1><h2>REGISTRO DE OBSOLESCENCIA DE EQUIPAMIENTO</h2><div class="codigo">RIC44</div><div>Fecha de registro: {{FECHA}}</div></div>
-<div class="seccion"><div class="titulo">1. IDENTIFICACIÓN DEL EQUIPO</div><table>
-<tr><td class="etiqueta">Equipo</td><td>{{DESCRIPCION}}</td><td class="etiqueta">N.º de serie</td><td>{{SERIE}}</td></tr>
-<tr><td class="etiqueta">Marca / Modelo</td><td>{{MARCA_MODELO}}</td><td class="etiqueta">Área</td><td>{{AREA}}</td></tr>
-<tr><td class="etiqueta">Servicio</td><td>{{SERVICIO}}</td><td class="etiqueta">Subservicio</td><td>{{SUB_SERVICIO}}</td></tr>
-<tr><td class="etiqueta">Encargado</td><td>{{ENCARGADO}}</td><td class="etiqueta">Técnico</td><td>{{TECNICO}}</td></tr></table></div>
+<div class="seccion"><div class="titulo">1. IDENTIFICACIÓN DEL EQUIPO</div><table class="equipo-layout"><tr>
+<td class="datos-equipo"><table>
+<tr><td class="etiqueta">Equipo</td><td>{{DESCRIPCION}}</td></tr>
+<tr><td class="etiqueta">N.º de serie</td><td>{{SERIE}}</td></tr>
+<tr><td class="etiqueta">Marca / Modelo</td><td>{{MARCA_MODELO}}</td></tr>
+<tr><td class="etiqueta">Área</td><td>{{AREA}}</td></tr>
+<tr><td class="etiqueta">Servicio</td><td>{{SERVICIO}}</td></tr>
+<tr><td class="etiqueta">Subservicio</td><td>{{SUB_SERVICIO}}</td></tr>
+<tr><td class="etiqueta">Encargado</td><td>{{ENCARGADO}}</td></tr>
+<tr><td class="etiqueta">Técnico</td><td>{{TECNICO}}</td></tr>
+</table></td><td class="foto-equipo">{{IMAGEN}}</td></tr></table></div>
 <div class="seccion"><div class="titulo">2. CRITERIO DE OBSOLESCENCIA</div><div class="texto"><b>{{CRITERIO}}</b></div><div class="texto">{{AMPLIAR}}</div></div>
 <div class="seccion"><div class="titulo">3. DISPOSICIÓN FINAL</div><div class="texto">{{DISPOSICION}}</div></div>
 <div class="seccion"><div class="titulo">4. ESTADÍSTICAS DEL EQUIPO</div><table>
