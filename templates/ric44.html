@@ -19,8 +19,9 @@ td{padding:2.5px 4px;border:1px solid #ccc;vertical-align:top;overflow-wrap:anyw
 .imagen{text-align:center;padding:4px}
 .imagen img{max-width:100%;max-height:75px;object-fit:contain}
 .firmas{display:flex;gap:30px;margin-top:8px;page-break-inside:avoid;break-inside:avoid}
-.firma{flex:1;position:relative;text-align:center;padding-top:104px;font-size:8px;min-height:124px}
-.firma::before{content:"";position:absolute;top:98px;left:0;right:0;border-top:1px solid #333}
+.firma{flex:1;position:relative;text-align:center;font-size:8px;min-height:124px}
+.firma::before{content:"";position:absolute;top:100px;left:0;right:0;border-top:1px solid #333}
+.firma-datos{position:absolute;top:105px;left:0;right:0;line-height:1.2}
 .talon{margin-top:5px;border:1px dashed #555;padding:4px 6px;page-break-inside:avoid;break-inside:avoid;font-size:7px}
 .talon-corte{font-size:6px;letter-spacing:1px;text-align:right;color:#555;margin-bottom:2px}
 .talon-titulo{font-size:8px;font-weight:bold;margin-bottom:3px;text-align:center}
@@ -64,7 +65,7 @@ td{padding:2.5px 4px;border:1px solid #ccc;vertical-align:top;overflow-wrap:anyw
 <tr><td class="etiqueta">Mantenimientos correctivos</td><td>{{CORRECTIVOS}}</td><td class="etiqueta">Mantenimientos preventivos</td><td>{{PREVENTIVOS}}</td></tr>
 <tr><td class="etiqueta">Días fuera de servicio</td><td>{{DIAS_FUERA}}</td><td class="etiqueta">Equipos similares</td><td>{{SIMILARES}}</td></tr></table></div>
 <div class="seccion"><div class="titulo">5. OBSERVACIONES</div><div class="texto">{{OBSERVACIONES}}</div></div>
-<div class="firmas"><div class="firma">{{TECNICO}}<br>Técnico responsable</div><div class="firma">Firma y aclaración<br>Responsable del servicio</div></div>
+<div class="firmas"><div class="firma"><div class="firma-datos">{{TECNICO}}<br>Técnico responsable</div></div><div class="firma"><div class="firma-datos">Firma y aclaración<br>Responsable del servicio</div></div></div>
 <div class="talon">
   <div class="talon-corte">✂ RECORTAR POR ESTA LÍNEA</div>
   <div class="talon-titulo">TALÓN DE IDENTIFICACIÓN · RIC44 N.º {{ID_RIC44}}</div>
